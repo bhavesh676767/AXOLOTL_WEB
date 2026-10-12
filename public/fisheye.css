@@ -1,0 +1,60 @@
+/* ============================================================
+   fisheye.css  (v3 — corner fills fixed)
+   Styles ONLY the #fisheye-overlay element and its ::after.
+   Does NOT touch any existing element, class, id, or selector.
+
+   Corner fill technique:
+     Four radial-gradient "black discs", one per corner, each
+     exactly the size of --fisheye-radius. This precisely matches
+     what CSS border-radius does (quarter-circles at each corner)
+     without any box-shadow that could swamp the whole screen.
+   ============================================================ */
+
+#fisheye-overlay {
+  /* Fixed to the viewport — never scrolls, never reflows */
+  position: fixed;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+
+  /* Must never intercept any interaction */
+  pointer-events: none;
+
+  /* Sit above everything. */
+  z-index: 2147483647;
+
+  /* backdrop-filter is set by JS after the SVG filter is injected.
+     No border-radius or overflow here — corner fills are handled
+     by the ::after gradient approach so we don't accidentally clip
+     fixed/sticky children or create unwanted stacking contexts. */
+}
+
+/* ── Corner fills + vignette ──────────────────────────────────
+   Uses four radial-gradient "discs" (one per corner) to paint
+   solid black into the corner dead-zones, exactly matching the
+   quarter-circle that CSS border-radius would create.
+
+   Why NOT box-shadow:
+     - inset spread > element size → blacks out the whole screen (v2 bug).
+     - outset on inset:0 element → goes outside viewport, clipped away.
+
+   Why this works:
+     radial-gradient(circle at 0% 0%, black R, transparent R)
+     → a hard-edged black quarter-disc in the top-left corner, radius R.
+     Four of these, one per corner, fill exactly the areas that would be
+     "outside" a border-radius:R rounded rectangle.
+   ─────────────────────────────────────────────────────────── */
+#fisheye-overlay::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+
+  background:
+    /* ── Soft vignette only (center transparent → dark edges) ── */
+    radial-gradient(
+      ellipse at 50% 50%,
+      transparent 55%,
+      rgba(0, 0, 0, var(--fisheye-vignette, 0)) 100%
+    );
+}

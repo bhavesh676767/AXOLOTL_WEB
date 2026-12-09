@@ -14,7 +14,7 @@ export const HeroSection = () => {
   const [isPastHero, setIsPastHero] = useState(false);
   const [isInLoot, setIsInLoot] = useState(false);
 
-  const videoSrc = '/videos/bg_video_AXOLOTL.mp4';
+  const videoSrc = '/assets/videos/bg_video_AXOLOTL.mp4';
   const MIX_DURATION_SEC = 1.4; // Duration of mix transition in seconds
 
   const toggleMenu = () => {
@@ -182,7 +182,7 @@ export const HeroSection = () => {
         {/* Top Left Logo with Screen Blend Mode (turns black in second section) */}
         <div className="absolute top-6 left-6 sm:top-8 sm:left-8 pointer-events-auto">
           <img
-            src="/logo.png?v=2"
+            src="/assets/logo.png?v=2"
             alt="Axolotl Mascot Logo"
             className="w-16 sm:w-20 md:w-24 lg:w-28 h-auto select-none transition-all duration-300 hover:scale-105"
             style={{
@@ -202,7 +202,7 @@ export const HeroSection = () => {
           className="absolute top-0 right-2 -translate-y-[38%] sm:right-auto sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-[48%] pointer-events-auto select-none focus:outline-none cursor-pointer group z-50"
         >
           <img
-            src="/lifebuoy.png?v=3"
+            src="/assets/lifebuoy.png?v=3"
             alt="Lifebuoy Menu"
             className={`w-28 sm:w-44 md:w-52 lg:w-60 max-w-none h-auto posterize-rotate ${
               isMenuOpen ? 'rotate-[360deg]' : 'rotate-0'
@@ -215,6 +215,7 @@ export const HeroSection = () => {
           <button
             type="button"
             aria-label="Register"
+            onClick={() => { window.location.hash = '#register'; }}
             className="group relative block focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95"
           >
             <img
@@ -279,7 +280,7 @@ export const HeroSection = () => {
       <div className="relative z-10 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
         {/* Main Heading SVG */}
         <img
-          src="/AXOLOTL.svg"
+          src="/assets/AXOLOTL.svg"
           alt="AXOLOTL"
           className="w-[360px] sm:w-[560px] md:w-[720px] lg:w-[860px] xl:w-[980px] max-w-[92vw] h-auto"
         />
@@ -300,6 +301,7 @@ export const HeroSection = () => {
           <button
             type="button"
             aria-label="Register"
+            onClick={() => { window.location.hash = '#register'; }}
             className="group relative block focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95"
           >
             <img
@@ -316,6 +318,7 @@ export const HeroSection = () => {
           {/* Primary — solid (desktop only) */}
           <button
             type="button"
+            onClick={() => { window.location.hash = '#register'; }}
             className="hidden sm:block font-malevice font-bold tracking-widest uppercase text-sm sm:text-base px-7 py-3 bg-[#FDF9EC] text-[#07090e] hover:bg-white transition-colors duration-200 cursor-pointer select-none"
           >
             ENTER THE VOID

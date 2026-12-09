@@ -51,7 +51,10 @@ const SecondSection = () => {
 
           {/* CTA row — pill container with matching dark pill button */}
           <form
-            onSubmit={(e) => e.preventDefault()}
+            onSubmit={(e) => {
+              e.preventDefault();
+              window.location.hash = '#register';
+            }}
             className="mt-8 flex items-center w-full max-w-md p-1.5 sm:p-2 rounded-full bg-[#ECE8DB] border border-[#07090e]/15 shadow-sm focus-within:border-[#07090e]/40 focus-within:shadow-md transition-all duration-200"
           >
             <input
@@ -100,7 +103,7 @@ const SecondSection = () => {
           {/* Card 3: Media box beside Web Dev — bottom-left (2 cols) */}
           <div className="col-span-2 row-span-1 bg-[#07090e] rounded-[1.4rem] overflow-hidden relative min-h-[190px] border border-[#07090e]/10 group">
             <video
-              src="/From%20Klickpin.com-%20Elegant%20curly%20hair%20care%20ideas%20that%20instantly%20upgrade%20your%20space%20style%20or%20celebration%20without%20much%20effort%20for%20anyone%20who%20loves%20b.mp4"
+              src="/assets/From%20Klickpin.com-%20Elegant%20curly%20hair%20care%20ideas%20that%20instantly%20upgrade%20your%20space%20style%20or%20celebration%20without%20much%20effort%20for%20anyone%20who%20loves%20b.mp4"
               autoPlay
               loop
               muted

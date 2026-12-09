@@ -10,7 +10,7 @@ const STEPS = [
     title: 'Find the Problem',
     description:
       'Identify a real-world problem, understand the people affected, and define an idea worth solving.',
-    image: '/steps/identify.jpg',
+    image: '/assets/steps/identify.jpg',
   },
   {
     index: 1,
@@ -18,7 +18,7 @@ const STEPS = [
     title: 'Build Your Solution',
     description:
       'Turn your idea into a working prototype. Focus on functionality, creativity, and solving the core problem.',
-    image: '/steps/build.jpg',
+    image: '/assets/steps/build.jpg',
   },
   {
     index: 2,
@@ -26,7 +26,7 @@ const STEPS = [
     title: 'Pitch to Win',
     description:
       'Demonstrate your solution, explain its impact, and convince the judges why your project deserves to win.',
-    image: '/steps/pitch.jpg',
+    image: '/assets/steps/pitch.jpg',
   },
 ];
 

@@ -67,7 +67,7 @@ const Footer = () => {
             {/* Wordmark */}
             <div className="mb-5">
               <img
-                src="/AXOLOTL.svg"
+                src="/assets/AXOLOTL.svg"
                 alt="AXOLOTL"
                 className="h-10 sm:h-12 md:h-14 w-auto select-none"
                 style={{ filter: 'brightness(0)' }}
@@ -81,7 +81,7 @@ const Footer = () => {
 
             {/* Matching Pill CTA Button */}
             <a
-              href="#tracks"
+              href="#register"
               className="px-7 py-3 rounded-full bg-[#07090e] text-[#F9F7EB] font-space font-semibold text-xs sm:text-sm tracking-wide hover:bg-[#C6E63C] hover:text-[#07090e] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer shadow-md select-none inline-flex items-center gap-2"
             >
               Register for AXOLOTL +
@@ -177,7 +177,7 @@ const Footer = () => {
           {/* Back wave layer (ambient parallax motion with soft opacity) */}
           <div className="absolute inset-x-[-8%] bottom-0 w-[116%] h-full opacity-50 animate-wave-back">
             <img
-              src="/Stylized Layered Ocean Wave Border.png"
+              src="/assets/Stylized Layered Ocean Wave Border.png"
               alt="Ocean Wave Border Back"
               className="w-full h-full object-cover object-bottom block"
             />
@@ -186,7 +186,7 @@ const Footer = () => {
           {/* Front wave layer (main foreground wave) */}
           <div className="absolute inset-x-[-6%] bottom-0 w-[112%] h-full animate-wave-front">
             <img
-              src="/Stylized Layered Ocean Wave Border.png"
+              src="/assets/Stylized Layered Ocean Wave Border.png"
               alt="Ocean Wave Border"
               className="w-full h-full object-cover object-bottom block"
             />

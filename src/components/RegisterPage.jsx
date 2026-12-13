@@ -79,7 +79,7 @@ export default function RegisterPage({ onBack }) {
                 <Field label="Email Address" htmlFor="email"><input required type="email" id="email" name="email" value={form.email} onChange={update} placeholder="you@example.com" className={inputClass} /></Field>
                 <Field label="Phone Number" htmlFor="phone"><input type="tel" id="phone" name="phone" value={form.phone} onChange={update} placeholder="+91 XXXXX XXXXX" className={inputClass} /></Field>
                 <Field label="Select Your Track" htmlFor="track"><select required id="track" name="track" value={form.track} onChange={update} className={inputClass}><option value="">Choose a track…</option><option value="web-ai">Web &amp; AI</option><option value="game-dev">Game Dev</option></select></Field>
-                <div className="rounded-xl border-l-4 border-[#C6E63C] bg-[#C6E63C]/15 p-4 text-sm"><strong>Registration Fee:</strong> ₹700 + GST</div>
+                <div className="rounded-xl border-l-4 border-[#C6E63C] bg-[#C6E63C]/15 p-4 text-sm"><strong>Registration Fee:</strong> ₹800 + GST</div>
                 <div className="space-y-3 rounded-xl bg-black/[.035] p-4 text-sm"><CheckBox name="terms" checked={form.terms} onChange={update} required>I agree to the terms and conditions</CheckBox><CheckBox name="updates" checked={form.updates} onChange={update}>Send me updates about AXOLOTL</CheckBox></div>
                 <button type="submit" className="w-full rounded-xl bg-[#07090e] px-5 py-4 text-sm font-bold uppercase tracking-[.12em] text-[#F9F7EB] transition-all hover:-translate-y-1 hover:bg-[#293100] hover:shadow-xl">Claim Your Pass</button>
               </form>

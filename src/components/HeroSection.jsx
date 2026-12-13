@@ -219,7 +219,7 @@ export const HeroSection = () => {
             className="group relative block focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95"
           >
             <img
-              src="/reguster_button.svg"
+              src="/assets/reguster_button.svg"
               alt="Register"
               className="w-36 sm:w-44 md:w-52 lg:w-56 h-auto select-none"
               style={{
@@ -305,7 +305,7 @@ export const HeroSection = () => {
             className="group relative block focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95"
           >
             <img
-              src="/reguster_button.svg"
+              src="/assets/reguster_button.svg"
               alt="Register"
               className="w-52 h-auto select-none"
               style={{ filter: 'brightness(1)' }}
@@ -327,6 +327,7 @@ export const HeroSection = () => {
           {/* Secondary — ghost outline */}
           <button
             type="button"
+            onClick={() => document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' })}
             className="font-malevice font-bold tracking-widest uppercase text-sm sm:text-base px-7 py-3 border border-[#FDF9EC]/60 text-[#FDF9EC] hover:border-[#FDF9EC] hover:text-white transition-colors duration-200 cursor-pointer select-none"
           >
             VIEW THE TRACKS

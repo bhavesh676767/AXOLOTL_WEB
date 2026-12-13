@@ -94,7 +94,7 @@ const SecondSection = () => {
           {/* Card 2: Media box next to Game Jam — top-right (2 cols) */}
           <div className="col-span-2 row-span-1 bg-[#07090e] rounded-[1.4rem] overflow-hidden relative min-h-[190px] border border-[#07090e]/10 group">
             <img
-              src="/From%20Klickpin.com-%20Neat%20small%20sewing%20projects%20with%20charm%20and%20ideas%20for%20thoughtful%20sharing%20for%20stylish%20handmade%20days-pin-id-17873729766904984.gif"
+              src="/assets/From%20Klickpin.com-%20Neat%20small%20sewing%20projects%20with%20charm%20and%20ideas%20for%20thoughtful%20sharing%20for%20stylish%20handmade%20days-pin-id-17873729766904984.gif"
               alt="Game Jam Animation"
               className="w-full h-full object-cover select-none transition-transform duration-500 group-hover:scale-105"
             />

@@ -87,16 +87,6 @@ const SponsorsSection = () => {
           ))}
         </div>
 
-        {/* ── Bottom CTA ── */}
-        <div className="mt-14 sm:mt-18 flex justify-center">
-          <button
-            type="button"
-            className="px-8 py-3.5 rounded-full bg-[#07090e] text-[#F9F7EB] font-space font-semibold text-xs sm:text-sm tracking-wide hover:bg-[#C6E63C] hover:text-[#07090e] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer shadow-md select-none"
-          >
-            Become a Partner +
-          </button>
-        </div>
-
       </div>
     </section>
   );

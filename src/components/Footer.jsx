@@ -22,10 +22,7 @@ const TRACK_LINKS = [
 ];
 
 const SOCIAL_LINKS = [
-  { label: 'Discord', href: 'https://discord.gg', external: true },
-  { label: 'Twitter / X', href: 'https://twitter.com', external: true },
-  { label: 'GitHub', href: 'https://github.com', external: true },
-  { label: 'Devpost', href: 'https://devpost.com', external: true },
+  { label: 'Instagram', href: 'https://www.instagram.com/axolotl.co.in/', external: true },
 ];
 
 const Footer = () => {

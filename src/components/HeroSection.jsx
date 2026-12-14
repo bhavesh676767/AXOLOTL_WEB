@@ -280,7 +280,7 @@ export const HeroSection = () => {
 
       {/* Centered Brand Content */}
       <div className="relative z-10 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-        <h1 className="max-w-[92vw] font-chello text-[clamp(5rem,16vw,17rem)] leading-[.72] tracking-[-.07em] text-[#FDF9EC]">
+        <h1 className="max-w-[92vw] font-chello text-[clamp(5rem,16vw,17rem)] leading-[.72] tracking-[-.07em] text-[#FDF9EC] lg:text-[clamp(15rem,20vw,23rem)]">
           AXOLOTL
         </h1>
 

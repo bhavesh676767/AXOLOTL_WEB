@@ -61,15 +61,7 @@ const Footer = () => {
               </span>
             </div>
 
-            {/* Wordmark */}
-            <div className="mb-5">
-              <img
-                src="/assets/AXOLOTL.svg"
-                alt="AXOLOTL"
-                className="h-10 sm:h-12 md:h-14 w-auto select-none"
-                style={{ filter: 'brightness(0)' }}
-              />
-            </div>
+            <h3 className="mb-5 font-chello text-5xl leading-none tracking-[-.07em] text-[#07090e]">AXOLOTL</h3>
 
             {/* Description */}
             <p className="text-[#07090e]/60 font-space text-sm sm:text-base leading-relaxed max-w-sm mb-6">

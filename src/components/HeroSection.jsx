@@ -280,12 +280,9 @@ export const HeroSection = () => {
 
       {/* Centered Brand Content */}
       <div className="relative z-10 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-        {/* Main Heading SVG */}
-        <img
-          src="/assets/AXOLOTL.svg"
-          alt="AXOLOTL"
-          className="w-[360px] sm:w-[560px] md:w-[720px] lg:w-[860px] xl:w-[980px] max-w-[92vw] h-auto"
-        />
+        <h1 className="max-w-[92vw] font-chello text-[clamp(4.4rem,13vw,12rem)] leading-[.72] tracking-[-.07em] text-[#FDF9EC]">
+          AXOLOTL
+        </h1>
 
         {/* Subtext under the main heading SVG */}
         <p

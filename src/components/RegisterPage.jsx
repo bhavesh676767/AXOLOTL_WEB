@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { ArrowLeft, CheckCircle2, Sparkles } from 'lucide-react';
+import { ArrowLeft, CheckCircle2 } from 'lucide-react';
 
 const eligibility = [
   ['Open Source Forever', 'Your project must remain open source.'],
@@ -49,7 +49,7 @@ export default function RegisterPage({ onBack }) {
       <header className="sticky top-0 z-20 border-b border-black/10 bg-[#F9F7EB]/90 px-5 py-4 backdrop-blur sm:px-10 lg:px-[7vw]">
         <div className="mx-auto flex max-w-[1320px] items-center justify-between gap-4">
           <button type="button" onClick={onBack} className="flex items-center gap-2 font-chello text-2xl tracking-wide transition-opacity hover:opacity-60" aria-label="Back to AXOLOTL home page">
-            <img src="/assets/lifebuoy.png" alt="" className="h-7 w-7" /> AXOLOTL
+            AXOLOTL
           </button>
           <button type="button" onClick={onBack} className="inline-flex items-center gap-2 rounded-full border border-black/15 px-3 py-2 text-xs font-bold uppercase tracking-wide transition-colors hover:bg-[#07090e] hover:text-[#F9F7EB] sm:px-4 sm:text-sm">
             <ArrowLeft className="h-4 w-4" /> Back to home
@@ -69,9 +69,8 @@ export default function RegisterPage({ onBack }) {
             </div>
           ) : (
             <div className="rounded-[26px] border border-black/15 bg-[#FDF9EC] p-6 shadow-[0_22px_70px_rgba(7,9,14,.07)] sm:p-10">
-              <div className="mb-8 flex items-center gap-3">
-                <img src="/assets/axolotl-logo.png" alt="Axolotl mascot" className="h-12 w-12 rounded-xl bg-[#F9F7EB] object-contain p-1" />
-                <div><span className="text-[10px] font-bold uppercase tracking-[.16em] text-black/50">AXOLOTL 2026</span><h1 className="font-chello text-4xl leading-none sm:text-5xl">ENTER THE VOID</h1></div>
+              <div className="mb-8">
+                <span className="text-[10px] font-bold uppercase tracking-[.16em] text-black/50">AXOLOTL 2026</span><h1 className="font-chello text-4xl leading-none sm:text-5xl">ENTER THE VOID</h1>
               </div>
               <form onSubmit={submit} className="space-y-5">
                 <Field label="Full Name" htmlFor="name"><input required id="name" name="name" value={form.name} onChange={update} placeholder="Your name" className={inputClass} /></Field>
@@ -88,7 +87,6 @@ export default function RegisterPage({ onBack }) {
         </section>
 
         <section className="relative lg:pt-5">
-          <div className="mb-8 inline-flex items-center gap-2 rounded-full border border-black/10 bg-white/50 px-3 py-1.5 text-xs font-bold uppercase tracking-wide"><Sparkles className="h-3.5 w-3.5 text-[#789000]" /> Registrations open</div>
           <h2 className="font-chello text-6xl leading-[.86] tracking-tight sm:text-7xl">WHAT<br />QUALIFIES?</h2>
           <p className="mt-7 max-w-xl text-base leading-8 text-black/65 sm:text-lg">A qualifying project can be anything you want, but it must meet these conditions.</p>
           <InfoCard title="Eligibility Requirements" items={eligibility.map(([title, detail]) => <><strong>{title}</strong> — {detail}</>)} />

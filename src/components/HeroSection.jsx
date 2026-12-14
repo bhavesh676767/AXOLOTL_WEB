@@ -211,7 +211,7 @@ export const HeroSection = () => {
         </button>
 
         {/* Top Right Register SVG Button — desktop only (on mobile it appears below heading) */}
-        <div className="absolute top-6 right-6 flex items-center gap-3 sm:top-8 sm:right-8 pointer-events-auto">
+        <div className="absolute top-[5.25rem] right-4 flex items-center gap-3 sm:top-8 sm:right-8 pointer-events-auto">
           <button type="button" onClick={() => navigateTo('#sign-in')} className="rounded-full border border-[#FDF9EC]/70 px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-[#FDF9EC] transition hover:bg-[#FDF9EC] hover:text-[#07090e] sm:px-4 sm:text-xs">Sign in</button>
         <div className="hidden sm:block">
           <button

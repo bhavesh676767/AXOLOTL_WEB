@@ -1,5 +1,5 @@
 import React, { useState, useRef, useEffect } from 'react';
-import DitherTransition from './DitherTransition';
+import { navigateTo } from '../utils/navigation';
 
 
 export const HeroSection = () => {
@@ -211,11 +211,13 @@ export const HeroSection = () => {
         </button>
 
         {/* Top Right Register SVG Button — desktop only (on mobile it appears below heading) */}
-        <div className="hidden sm:block absolute top-6 right-6 sm:top-8 sm:right-8 pointer-events-auto">
+        <div className="absolute top-6 right-6 flex items-center gap-3 sm:top-8 sm:right-8 pointer-events-auto">
+          <button type="button" onClick={() => navigateTo('#sign-in')} className="rounded-full border border-[#FDF9EC]/70 px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-[#FDF9EC] transition hover:bg-[#FDF9EC] hover:text-[#07090e] sm:px-4 sm:text-xs">Sign in</button>
+        <div className="hidden sm:block">
           <button
             type="button"
             aria-label="Register"
-            onClick={() => { window.location.hash = '#register'; }}
+            onClick={() => navigateTo('#register')}
             className="group relative block focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95"
           >
             <img
@@ -228,7 +230,7 @@ export const HeroSection = () => {
               }}
             />
           </button>
-        </div>
+        </div></div>
       </header>
 
       {/* Top to Bottom Sheet Panel for 4 Bold Navlinks with Posterized Stepped Slide */}
@@ -301,7 +303,7 @@ export const HeroSection = () => {
           <button
             type="button"
             aria-label="Register"
-            onClick={() => { window.location.hash = '#register'; }}
+            onClick={() => navigateTo('#register')}
             className="group relative block focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95"
           >
             <img
@@ -318,7 +320,7 @@ export const HeroSection = () => {
           {/* Primary — solid (desktop only) */}
           <button
             type="button"
-            onClick={() => { window.location.hash = '#register'; }}
+            onClick={() => navigateTo('#register')}
             className="hidden sm:block font-malevice font-bold tracking-widest uppercase text-sm sm:text-base px-7 py-3 bg-[#FDF9EC] text-[#07090e] hover:bg-white transition-colors duration-200 cursor-pointer select-none"
           >
             ENTER THE VOID
@@ -335,21 +337,7 @@ export const HeroSection = () => {
         </div>
       </div>
 
-      {/* Dither dissolve into the next section — overlaid at the very bottom of the video */}
-      <div
-        style={{
-          position: 'absolute',
-          bottom: 0,
-          left: 0,
-          width: '100%',
-          maxHeight: '10vh',
-          overflow: 'hidden',
-          zIndex: 15,
-          pointerEvents: 'none',
-        }}
-      >
-        <DitherTransition fromColor="#F9F7EB" height={110} cellSize={5} invert />
-      </div>
+      <button type="button" onClick={() => document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' })} className="absolute bottom-8 right-6 z-20 flex flex-col items-center gap-1 text-[10px] font-bold uppercase tracking-[.18em] text-[#FDF9EC] sm:hidden"><span>Scroll</span><span className="animate-bounce text-lg">↓</span></button>
     </section>
   );
 };

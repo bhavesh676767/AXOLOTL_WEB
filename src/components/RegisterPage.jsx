@@ -10,10 +10,9 @@ const eligibility = [
 ];
 
 const buildIdeas = [
-  'Games, AI tools, and websites',
-  'Robots, experiments, and hardware projects',
+  'Playable games of any genre',
+  'Experimental mechanics and interactive worlds',
   'Something nobody has seen before',
-  'Any idea from either track',
 ];
 
 const inputClass = 'w-full rounded-xl border border-black/15 bg-[#fffef9] px-4 py-3.5 text-base outline-none transition focus:border-[#8faf10] focus:ring-4 focus:ring-[#C6E63C]/20';
@@ -78,10 +77,10 @@ export default function RegisterPage({ onBack }) {
                 <Field label="Full Name" htmlFor="name"><input required id="name" name="name" value={form.name} onChange={update} placeholder="Your name" className={inputClass} /></Field>
                 <Field label="Email Address" htmlFor="email"><input required type="email" id="email" name="email" value={form.email} onChange={update} placeholder="you@example.com" className={inputClass} /></Field>
                 <Field label="Phone Number" htmlFor="phone"><input type="tel" id="phone" name="phone" value={form.phone} onChange={update} placeholder="+91 XXXXX XXXXX" className={inputClass} /></Field>
-                <Field label="Select Your Track" htmlFor="track"><select required id="track" name="track" value={form.track} onChange={update} className={inputClass}><option value="">Choose a track…</option><option value="web-ai">Web &amp; AI</option><option value="game-dev">Game Dev</option></select></Field>
+                <Field label="Your Track" htmlFor="track"><select required id="track" name="track" value={form.track} onChange={update} className={inputClass}><option value="">Choose a track…</option><option value="game-jam">Game Jam</option></select></Field>
                 <div className="rounded-xl border-l-4 border-[#C6E63C] bg-[#C6E63C]/15 p-4 text-sm"><strong>Registration Fee:</strong> ₹800 + GST</div>
                 <div className="space-y-3 rounded-xl bg-black/[.035] p-4 text-sm"><CheckBox name="terms" checked={form.terms} onChange={update} required>I agree to the terms and conditions</CheckBox><CheckBox name="updates" checked={form.updates} onChange={update}>Send me updates about AXOLOTL</CheckBox></div>
-                <button type="submit" className="w-full rounded-xl bg-[#07090e] px-5 py-4 text-sm font-bold uppercase tracking-[.12em] text-[#F9F7EB] transition-all hover:-translate-y-1 hover:bg-[#293100] hover:shadow-xl">Claim Your Pass</button>
+                <button type="submit" disabled={!form.terms} className="w-full rounded-xl bg-[#07090e] px-5 py-4 text-sm font-bold uppercase tracking-[.12em] text-[#F9F7EB] transition-all hover:-translate-y-1 hover:bg-[#293100] hover:shadow-xl disabled:cursor-not-allowed disabled:opacity-35 disabled:hover:translate-y-0">Claim Your Pass</button>
               </form>
               <p className="mt-6 rounded-xl bg-black/[.045] p-4 text-sm leading-relaxed text-black/65">We&apos;ll send details to confirm your spot. Use a real address — we&apos;re shipping real stickers!</p>
             </div>
@@ -93,8 +92,8 @@ export default function RegisterPage({ onBack }) {
           <h2 className="font-chello text-6xl leading-[.86] tracking-tight sm:text-7xl">WHAT<br />QUALIFIES?</h2>
           <p className="mt-7 max-w-xl text-base leading-8 text-black/65 sm:text-lg">A qualifying project can be anything you want, but it must meet these conditions.</p>
           <InfoCard title="Eligibility Requirements" items={eligibility.map(([title, detail]) => <><strong>{title}</strong> — {detail}</>)} />
-          <InfoCard title="What You Can Build" items={buildIdeas} />
-          <div className="mt-8 rounded-2xl border-l-4 border-[#C6E63C] bg-[#C6E63C]/10 p-5"><p className="text-xs font-bold uppercase tracking-[.14em] text-black/55">Choose your arena</p><div className="mt-3 flex flex-wrap gap-2"><span className="rounded-full bg-[#07090e] px-3 py-1.5 text-xs font-bold text-white">WEB &amp; AI</span><span className="rounded-full bg-[#07090e] px-3 py-1.5 text-xs font-bold text-white">GAME DEV</span></div></div>
+          <InfoCard title="What You Can Build" items={buildIdeas.slice(0, 3)} />
+          <div className="mt-8 rounded-2xl border-l-4 border-[#C6E63C] bg-[#C6E63C]/10 p-5"><p className="text-xs font-bold uppercase tracking-[.14em] text-black/55">Your arena</p><div className="mt-3 flex flex-wrap gap-2"><span className="rounded-full bg-[#07090e] px-3 py-1.5 text-xs font-bold text-white">GAME JAM</span></div></div>
         </section>
       </main>
     </div>

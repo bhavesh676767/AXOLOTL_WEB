@@ -7,25 +7,25 @@ const STEPS = [
   {
     index: 0,
     number: '01',
-    title: 'Find the Problem',
+    title: 'Build the Game',
     description:
-      'Identify a real-world problem, understand the people affected, and define an idea worth solving.',
+      'Make a playable prototype with a clear core loop, memorable feel, and a build others can try.',
     image: '/assets/steps/identify.jpg',
   },
   {
     index: 1,
     number: '02',
-    title: 'Build Your Solution',
+    title: 'Present the Game',
     description:
-      'Turn your idea into a working prototype. Focus on functionality, creativity, and solving the core problem.',
+      'Show the judges how it plays, what makes it special, and how your team brought it to life.',
     image: '/assets/steps/build.jpg',
   },
   {
     index: 2,
     number: '03',
-    title: 'Pitch to Win',
+    title: 'Hype the Game',
     description:
-      'Demonstrate your solution, explain its impact, and convince the judges why your project deserves to win.',
+      'Share your game, celebrate the process, and get players excited to jump in.',
     image: '/assets/steps/pitch.jpg',
   },
 ];

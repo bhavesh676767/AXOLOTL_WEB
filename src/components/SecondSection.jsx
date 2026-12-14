@@ -8,7 +8,7 @@ export default function SecondSection() {
           <span className="inline-flex rounded-full bg-[#07090e] px-4 py-1.5 text-xs font-medium tracking-wide text-[#F9F7EB]">one focused track</span>
           <h2 className="mt-7 font-malevice text-[clamp(3.2rem,7vw,6rem)] font-black leading-[.88] text-[#07090e]">GAME<br />JAM.</h2>
           <p className="mt-6 max-w-md text-base leading-relaxed text-[#07090e]/65 sm:text-lg">Make something playable, surprising, and unmistakably yours. Bring the mechanics, world, art, audio, or whatever makes your game unforgettable.</p>
-          <button type="button" onClick={() => navigateTo('#register')} className="mt-8 rounded-full bg-[#07090e] px-7 py-3.5 text-sm font-bold text-[#F9F7EB] transition hover:scale-105 hover:bg-[#C6E63C] hover:text-[#07090e]">Register for Game Jam +</button>
+          <button type="button" onClick={() => navigateTo('#register')} className="mt-8 inline-flex items-center justify-center rounded-full bg-[#07090e] px-7 py-3.5 text-sm font-bold leading-none text-[#F9F7EB] transition hover:scale-105 hover:bg-[#C6E63C] hover:text-[#07090e]"><span className="relative top-px">Register for Game Jam +</span></button>
         </div>
         <article className="relative min-h-[410px] overflow-hidden rounded-[2.25rem] bg-[#07090e] p-8 text-[#F9F7EB] shadow-2xl sm:p-12">
           <img src="/assets/steps/build.jpg" alt="Game development in progress" className="absolute inset-0 h-full w-full object-cover opacity-45" />

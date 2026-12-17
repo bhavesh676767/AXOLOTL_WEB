@@ -149,6 +149,11 @@ const Footer = () => {
         <div className="mt-14 sm:mt-20 pt-8 border-t border-[#07090e]/10 flex flex-col sm:flex-row items-center justify-between gap-4 font-space text-xs text-[#07090e]/50">
           <p>© {new Date().getFullYear()} AXOLOTL. All rights reserved.</p>
 
+          <div className="flex items-center gap-4">
+            <a href="/privacy.html" className="hover:text-[#07090e] hover:underline">Privacy</a>
+            <a href="/terms.html" className="hover:text-[#07090e] hover:underline">Terms</a>
+          </div>
+
           <button
             type="button"
             onClick={scrollToTop}

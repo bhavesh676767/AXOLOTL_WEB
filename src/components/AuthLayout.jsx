@@ -63,8 +63,8 @@ export default function AuthLayout({ register = false, onBack, children }) {
         style={{ backgroundImage: 'url(' + poster + ')' }}
       />
       <div aria-hidden="true" className="absolute inset-0 bg-[#fffdf7]/[.08]" />
-      <div className="relative isolate grid w-full max-w-[1320px] overflow-hidden rounded-[1.75rem] bg-[#fffdf7] p-3 shadow-[0_28px_80px_rgba(27,42,41,.26)] sm:rounded-[2rem] sm:p-4 lg:grid-cols-[minmax(320px,440px)_minmax(0,1fr)]">
-        <div className="relative isolate min-h-[240px] overflow-hidden rounded-[1.3rem] bg-[#155f69] lg:min-h-full">
+      <div className="relative isolate grid w-full max-w-[1320px] overflow-hidden rounded-[1.75rem] bg-[#fffdf7] p-3 shadow-[0_28px_80px_rgba(27,42,41,.26)] sm:rounded-[2rem] sm:p-4 md:grid-cols-[minmax(280px,36%)_minmax(0,1fr)]">
+        <div className="relative isolate min-h-[240px] overflow-hidden rounded-[1.3rem] bg-[#155f69] md:min-h-full">
           <video
             ref={videoRef}
             src={media + '.mp4'}
@@ -87,13 +87,12 @@ export default function AuthLayout({ register = false, onBack, children }) {
             <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back
           </button>
           {children}
-          <div className="mx-auto mt-4 flex w-full max-w-[38rem] items-center gap-3 border-t border-[#171a1d]/10 pt-3 text-[#171a1d]">
-            <span className="font-chello text-3xl leading-none">AXOLOTL</span>
-            <span className="relative top-px max-w-[8rem] text-[8px] font-bold uppercase leading-[1.25] tracking-[.1em] text-[#171a1d]/45">Build the unbuildable</span>
-          </div>
-          <div className="mx-auto mt-3 flex w-full max-w-[38rem] gap-4 text-[10px] text-[#171a1d]/55">
-            <a href="/privacy.html" className="hover:text-[#0b807b] hover:underline">Privacy</a>
-            <a href="/terms.html" className="hover:text-[#0b807b] hover:underline">Terms</a>
+          <div className="mx-auto mt-5 flex w-full max-w-[38rem] flex-col gap-3 border-t border-[#171a1d]/10 pt-4 text-[#171a1d] sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex min-w-0 items-center gap-3"><span className="font-chello text-3xl leading-none">AXOLOTL</span><span className="relative top-px max-w-[8rem] text-[8px] font-bold uppercase leading-[1.25] tracking-[.1em] text-[#171a1d]/45">Build the unbuildable</span></div>
+            <nav aria-label="Legal" className="flex self-end gap-5 text-[11px] font-semibold text-[#171a1d]/55 sm:self-auto">
+              <a href="/privacy.html" className="py-1 hover:text-[#0b807b] hover:underline">Privacy</a>
+              <a href="/terms.html" className="py-1 hover:text-[#0b807b] hover:underline">Terms</a>
+            </nav>
           </div>
         </section>
       </div>

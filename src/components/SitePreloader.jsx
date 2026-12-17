@@ -14,7 +14,7 @@ export default function SitePreloader({ onComplete, minimumDuration = 900 }) {
 
       window.setTimeout(() => {
         setLeaving(true);
-        window.setTimeout(onComplete, 280);
+        window.setTimeout(onComplete, 740);
       }, remaining);
     };
 
@@ -29,14 +29,12 @@ export default function SitePreloader({ onComplete, minimumDuration = 900 }) {
   }, [minimumDuration, onComplete]);
 
   return (
-    <div className={`site-preloader ${leaving ? 'site-preloader--leaving' : ''}`} role="status" aria-live="polite" aria-label="Loading Axolotl">
-      <img
-        src="/assets/axolotl-gaming-loader.gif"
-        alt=""
-        className="site-preloader__mascot"
-        onError={(event) => { event.currentTarget.src = '/assets/axolotl-gaming-loader-fallback.png'; }}
-      />
-      <span className="site-preloader__label">Loading</span>
+    <div className={`site-preloader ${leaving ? 'site-preloader--leaving' : ''}`} style={{ '--loading-duration': `${minimumDuration}ms` }} role="status" aria-live="polite" aria-label="Loading Axolotl">
+      <div className="site-preloader__content">
+        <span className="site-preloader__wordmark">AXOLOTL<span className="site-preloader__dot">.</span></span>
+        <div className="site-preloader__track"><span className="site-preloader__fill" /></div>
+        <span className="site-preloader__label">Loading the jam</span>
+      </div>
     </div>
   );
 }

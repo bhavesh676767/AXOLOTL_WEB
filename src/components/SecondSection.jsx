@@ -87,8 +87,8 @@ function GameJamShowcase() {
 
 export default function SecondSection() {
   return (
-    <section id="tracks" className="bg-[#F9F7EB] px-6 py-24 sm:px-10 sm:py-32">
-      <div className="mx-auto grid max-w-7xl items-center gap-12 lg:grid-cols-[.9fr_1.1fr] lg:gap-20">
+    <section id="tracks" className="bg-[#F9F7EB] py-24 sm:py-32">
+      <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 sm:px-10 lg:grid-cols-[.9fr_1.1fr] lg:gap-20">
         <div>
           <span className="inline-flex rounded-full bg-[#07090e] px-4 py-1.5 text-xs font-medium tracking-wide text-[#F9F7EB]">one focused track</span>
           <h2 className="mt-7 font-malevice text-[clamp(3.2rem,7vw,6rem)] font-black leading-[.88] text-[#07090e]">GAME<br />JAM.</h2>

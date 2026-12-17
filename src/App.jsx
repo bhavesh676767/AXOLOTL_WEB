@@ -1,4 +1,4 @@
-import React, { useState, useEffect } from 'react';
+import React, { useCallback, useState, useEffect } from 'react';
 import SitePreloader from './components/SitePreloader';
 import HeroSection from './components/HeroSection';
 import SecondSection from './components/SecondSection';
@@ -9,9 +9,11 @@ import Footer from './components/Footer';
 import RegisterPage from './components/RegisterPage';
 import AccountPage from './components/AccountPage';
 import DashboardPage from './components/DashboardPage';
+import ProfileSetupPage from './components/ProfileSetupPage';
 import FaqSection from './components/FaqSection';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { signOut } from './lib/auth';
+import { loadMyProfile } from './lib/profile';
 import { navigateTo } from './utils/navigation';
 
 function App() {
@@ -20,6 +22,11 @@ function App() {
   const [isLoading, setIsLoading] = useState(true);
   const [authReady, setAuthReady] = useState(!isSupabaseConfigured);
   const [user, setUser] = useState(null);
+  const [member, setMember] = useState(null);
+  const [profileReady, setProfileReady] = useState(false);
+  const [profileError, setProfileError] = useState('');
+  const [profileAttempt, setProfileAttempt] = useState(0);
+  const completeLoading = useCallback(() => setIsLoading(false), []);
 
   useEffect(() => {
     const handleHashChange = () => {
@@ -29,6 +36,23 @@ function App() {
     window.addEventListener('hashchange', handleHashChange);
     return () => window.removeEventListener('hashchange', handleHashChange);
   }, []);
+
+  useEffect(() => {
+    if (!user?.id) { setMember(null); setProfileReady(true); setProfileError(''); return undefined; }
+    let active = true;
+    setProfileReady(false);
+    loadMyProfile(user.id).then((details) => {
+      if (!active) return;
+      setMember(details);
+      setProfileError('');
+      setProfileReady(true);
+    }).catch((error) => {
+      if (!active) return;
+      setProfileError(error.message);
+      setProfileReady(true);
+    });
+    return () => { active = false; };
+  }, [user?.id, profileAttempt]);
 
   useEffect(() => {
     const start = () => {
@@ -61,7 +85,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (authReady && route === '#projects' && !user) navigateTo('#sign-in');
+    if (authReady && ['#projects', '#assembly', '#setup'].includes(route) && !user) navigateTo('#sign-in');
   }, [authReady, route, user]);
 
   const backHome = () => { window.location.hash = ''; };
@@ -70,13 +94,25 @@ function App() {
     const result = await signOut();
     if (!result.error) {
       setUser(null);
+      setMember(null);
       window.location.hash = '';
     }
     return result;
   };
-  const page = route === '#register' && !user ? <RegisterPage onBack={backHome} onAuthenticated={openProjects} /> : route === '#sign-in' && !user ? <AccountPage onBack={backHome} onAuthenticated={openProjects} user={user} /> : route === '#forgot-password' ? <AccountPage mode="forgot" onBack={backHome} onAuthenticated={openProjects} user={user} /> : route === '#reset-password' ? <AccountPage mode="reset" onBack={backHome} onAuthenticated={openProjects} user={user} /> : (route === '#projects' || (user && (route === '#sign-in' || route === '#register'))) && user ? <DashboardPage user={user} onSignOut={handleSignOut} /> : <main className="w-full min-h-screen bg-black"><HeroSection user={user} onSignOut={handleSignOut} /><SecondSection /><HowToWinSection /><LootSection /><SponsorsSection /><FaqSection /><Footer /></main>;
+  const accountRoute = ['#projects', '#assembly', '#setup', '#sign-in', '#register'].includes(route);
+  const completedProfile = Boolean(member?.profile && member?.privateDetails);
+  const accountPage = !profileReady ? <main className="min-h-screen bg-[#f9f7eb]" />
+    : profileError ? <main className="grid min-h-screen place-items-center bg-[#f9f7eb] p-6"><div className="rounded-2xl bg-white p-8 text-center"><p className="font-semibold">{profileError}</p><button type="button" onClick={() => setProfileAttempt((value) => value + 1)} className="mt-4 rounded-xl bg-[#0b6a6d] px-5 py-3 font-bold text-white">Retry</button></div></main>
+    : !completedProfile || route === '#setup' ? <ProfileSetupPage key={user?.id + (route === '#setup' ? '-edit' : '-new')} user={user} profile={member?.profile} privateDetails={member?.privateDetails} onSaved={setMember} />
+    : <DashboardPage user={user} profile={member.profile} route={route} onSignOut={handleSignOut} />;
+  const page = user && accountRoute ? accountPage
+    : route === '#register' && !user ? <RegisterPage onBack={backHome} onAuthenticated={openProjects} />
+    : route === '#sign-in' && !user ? <AccountPage onBack={backHome} onAuthenticated={openProjects} user={user} />
+    : route === '#forgot-password' ? <AccountPage mode="forgot" onBack={backHome} onAuthenticated={openProjects} user={user} />
+    : route === '#reset-password' ? <AccountPage mode="reset" onBack={backHome} onAuthenticated={openProjects} user={user} />
+    : <main className="w-full min-h-screen bg-black"><HeroSection user={user} onSignOut={handleSignOut} /><SecondSection /><HowToWinSection /><LootSection /><SponsorsSection /><FaqSection /><Footer /></main>;
 
-  return <>{page}<div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-[100] bg-[#07090e] transition-all duration-300 ${transitioning ? 'scale-100 opacity-80' : 'scale-110 opacity-0'}`} />{isLoading && <SitePreloader onComplete={() => setIsLoading(false)} minimumDuration={route === '' ? 1050 : 700} />}</>;
+  return <>{page}<div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-[100] bg-[#07090e] transition-all duration-300 ${transitioning ? 'scale-100 opacity-80' : 'scale-110 opacity-0'}`} />{isLoading && <SitePreloader onComplete={completeLoading} minimumDuration={route === '' ? 1050 : 700} />}</>;
 }
 
 export default App;

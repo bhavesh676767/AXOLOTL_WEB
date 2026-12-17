@@ -4,18 +4,14 @@ import { navigateTo } from '../utils/navigation';
 
 export const HeroSection = () => {
   const heroRef = useRef(null);
-  const video0Ref = useRef(null);
-  const video1Ref = useRef(null);
-
-  // Transition state: which video is currently active and whether a mix crossfade is occurring
-  const [activeSlot, setActiveSlot] = useState(0); // 0 or 1
-  const [isCrossfading, setIsCrossfading] = useState(false);
+  const heroVideoRef = useRef(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isPastHero, setIsPastHero] = useState(false);
   const [isInLoot, setIsInLoot] = useState(false);
+  const [scrollCueOpacity, setScrollCueOpacity] = useState(1);
+  const [signInFill, setSignInFill] = useState(0);
 
   const videoSrc = '/assets/videos/bg_video_AXOLOTL.mp4';
-  const MIX_DURATION_SEC = 1.4; // Duration of mix transition in seconds
 
   const toggleMenu = () => {
     setIsMenuOpen((prev) => !prev);
@@ -31,6 +27,18 @@ export const HeroSection = () => {
   useEffect(() => {
     const handleScroll = () => {
       if (!heroRef.current) return;
+      const nextCueOpacity = Math.max(0, 1 - window.scrollY / 150);
+      setScrollCueOpacity((currentOpacity) => (
+        nextCueOpacity === 0 || Math.abs(currentOpacity - nextCueOpacity) > 0.015
+          ? nextCueOpacity
+          : currentOpacity
+      ));
+      const nextSignInFill = Math.min(1, window.scrollY / Math.max(1, window.innerHeight * 0.18));
+      setSignInFill((currentFill) => (
+        nextSignInFill === 1 || Math.abs(currentFill - nextSignInFill) > 0.015
+          ? nextSignInFill
+          : currentFill
+      ));
       const heroRect = heroRef.current.getBoundingClientRect();
       // When the bottom edge of the hero section reaches the header zone (~80px from top)
       setIsPastHero(heroRect.bottom <= 80);
@@ -64,114 +72,46 @@ export const HeroSection = () => {
   }, [isMenuOpen]);
 
   useEffect(() => {
-    const v0 = video0Ref.current;
-    const v1 = video1Ref.current;
-    if (!v0 || !v1) return;
+    const video = heroVideoRef.current;
+    if (!video) return;
 
-    v0.muted = true;
-    v1.muted = true;
-
-    // Start initial playback on slot 0
-    v0.play().catch((err) => console.warn("Video 0 autoplay:", err));
-
-    let currentSlot = 0;
-    let transitioning = false;
-    let animationFrameId;
-
-    const monitorLoop = () => {
-      const activeVideo = currentSlot === 0 ? v0 : v1;
-      const incomingVideo = currentSlot === 0 ? v1 : v0;
-
-      if (activeVideo && activeVideo.duration && !transitioning) {
-        const timeRemaining = activeVideo.duration - activeVideo.currentTime;
-
-        // When approaching end of current play, initiate mix transition
-        if (timeRemaining <= MIX_DURATION_SEC && timeRemaining > 0) {
-          transitioning = true;
-          setIsCrossfading(true);
-
-          // Start incoming video from the beginning
-          incomingVideo.currentTime = 0;
-          incomingVideo.play().catch((err) => console.warn("Incoming video play:", err));
-
-          // When mix transition finishes
-          setTimeout(() => {
-            activeVideo.pause();
-            activeVideo.currentTime = 0;
-            currentSlot = currentSlot === 0 ? 1 : 0;
-            setActiveSlot(currentSlot);
-            setIsCrossfading(false);
-            transitioning = false;
-          }, MIX_DURATION_SEC * 1000);
-        }
-      }
-
-      animationFrameId = requestAnimationFrame(monitorLoop);
+    const resumeVideo = () => {
+      if (!document.hidden) video.play().catch(() => {});
     };
 
-    animationFrameId = requestAnimationFrame(monitorLoop);
+    video.muted = true;
+    video.play().catch(() => {});
+    document.addEventListener('visibilitychange', resumeVideo);
+    window.addEventListener('focus', resumeVideo);
 
     return () => {
-      cancelAnimationFrame(animationFrameId);
+      document.removeEventListener('visibilitychange', resumeVideo);
+      window.removeEventListener('focus', resumeVideo);
     };
   }, []);
 
-  /*
-    Dual-buffer crossfade logic:
-    Maintains 100% total luminosity without fading to black.
-  */
-  const v0Style = activeSlot === 0
-    ? {
-        zIndex: 1,
-        opacity: 1,
-        transition: 'none',
-      }
-    : {
-        zIndex: 2,
-        opacity: isCrossfading ? 1 : 0,
-        transition: isCrossfading ? `opacity ${MIX_DURATION_SEC}s ease-in-out` : 'none',
-      };
-
-  const v1Style = activeSlot === 1
-    ? {
-        zIndex: 1,
-        opacity: 1,
-        transition: 'none',
-      }
-    : {
-        zIndex: 2,
-        opacity: isCrossfading ? 1 : 0,
-        transition: isCrossfading ? `opacity ${MIX_DURATION_SEC}s ease-in-out` : 'none',
-      };
-
   const isDarkNav = isPastHero && !isInLoot && !isMenuOpen;
+  const signInSurface = isDarkNav ? '#07090e' : '#FDF9EC';
+  const signInForeground = isDarkNav ? '#FDF9EC' : '#07090e';
+  const signInOutline = isDarkNav ? '#07090e' : '#FDF9EC';
 
   return (
     <section
       id="hero"
       ref={heroRef}
       style={{ height: '105vh' }}
-      className="relative w-full h-[105vh] min-h-[105vh] overflow-hidden bg-black select-none flex items-center justify-center"
+      className="relative w-full h-[105vh] min-h-[105vh] overflow-hidden bg-[#061d47] select-none flex items-center justify-center"
     >
-      {/* Video Buffer 0 */}
+      {/* Native looping avoids the black-frame race from manual video swapping. */}
       <video
-        ref={video0Ref}
+        ref={heroVideoRef}
         src={videoSrc}
         playsInline
         autoPlay
         muted
+        loop
+        preload="auto"
         className="absolute inset-0 w-full h-full object-cover brightness-[0.8] contrast-[1.05]"
-        style={v0Style}
-      />
-
-      {/* Video Buffer 1 */}
-      <video
-        ref={video1Ref}
-        src={videoSrc}
-        playsInline
-        muted
-        className="absolute inset-0 w-full h-full object-cover brightness-[0.8] contrast-[1.05]"
-        style={v1Style}
       />
 
       {/* Dark tint overlay to enhance contrast */}
@@ -193,44 +133,41 @@ export const HeroSection = () => {
           />
         </div>
 
-        {/* Lifebuoy — top-right on mobile, top-center on sm+ */}
+        {/* Lifebuoy / menu control */}
         <button
           type="button"
           onClick={toggleMenu}
           aria-expanded={isMenuOpen}
           aria-label="Toggle navigation sheet"
-          className="absolute top-0 right-2 -translate-y-[38%] sm:right-auto sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-[48%] pointer-events-auto select-none focus:outline-none cursor-pointer group z-50"
+          className="absolute -top-2 right-2 pointer-events-auto select-none focus:outline-none cursor-pointer group z-50 sm:-top-10 sm:right-6"
         >
           <img
             src="/assets/lifebuoy.png?v=3"
             alt="Lifebuoy Menu"
-            className={`w-28 sm:w-44 md:w-52 lg:w-60 max-w-none h-auto posterize-rotate ${
+            className={`w-28 sm:w-36 md:w-40 lg:w-44 max-w-none h-auto posterize-rotate ${
               isMenuOpen ? 'rotate-[360deg]' : 'rotate-0'
             }`}
           />
         </button>
 
-        {/* Top Right Register SVG Button — desktop only (on mobile it appears below heading) */}
-        <div className="absolute top-[5.25rem] right-4 flex items-center gap-3 sm:top-8 sm:right-8 pointer-events-auto">
-          <button type="button" onClick={() => navigateTo('#sign-in')} className="rounded-full border border-[#FDF9EC]/70 px-3 py-2 text-[10px] font-bold uppercase tracking-widest text-[#FDF9EC] transition hover:bg-[#FDF9EC] hover:text-[#07090e] sm:px-4 sm:text-xs">Sign in</button>
-        <div className="hidden sm:block">
+        <div className="absolute top-[5.25rem] right-4 pointer-events-auto sm:top-8 sm:left-1/2 sm:right-auto sm:-translate-x-1/2">
           <button
             type="button"
-            aria-label="Register"
-            onClick={() => navigateTo('#register')}
-            className="group relative block focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95"
+            onClick={() => navigateTo('#sign-in')}
+            className="group relative overflow-hidden rounded-full border px-3 py-2 text-[10px] font-bold uppercase tracking-widest transition-[border-color,color,transform] duration-300 hover:scale-105 sm:px-4 sm:text-xs"
+            style={{
+              borderColor: signInOutline,
+              color: signInFill > 0.45 ? signInForeground : signInOutline,
+            }}
           >
-            <img
-              src="/assets/reguster_button.svg"
-              alt="Register"
-              className="w-36 sm:w-44 md:w-52 lg:w-56 h-auto select-none"
-              style={{
-                filter: isDarkNav ? 'brightness(0)' : 'brightness(1)',
-                transition: 'filter 0.3s ease',
-              }}
+            <span
+              aria-hidden="true"
+              className="absolute inset-0 origin-left transition-[transform,background-color] duration-150 ease-out"
+              style={{ backgroundColor: signInSurface, transform: `scaleX(${signInFill})` }}
             />
+            <span className="relative">Sign in</span>
           </button>
-        </div></div>
+        </div>
       </header>
 
       {/* Top to Bottom Sheet Panel for 4 Bold Navlinks with Posterized Stepped Slide */}
@@ -279,14 +216,17 @@ export const HeroSection = () => {
       />
 
       {/* Centered Brand Content */}
-      <div className="relative z-10 flex flex-col items-center justify-center text-center px-6 pointer-events-none">
-        <h1 className="max-w-[92vw] font-chello text-[clamp(5rem,16vw,17rem)] leading-[.72] tracking-[-.07em] text-[#FDF9EC] lg:text-[clamp(15rem,20vw,23rem)]">
+      <div className="relative z-10 flex w-full -translate-y-[3vh] flex-col items-center justify-center px-6 text-center pointer-events-none sm:-translate-y-[5vh]">
+        <p className="mb-7 rounded-full border border-[#FDF9EC]/70 px-3 py-2 font-space text-[10px] font-bold uppercase leading-none tracking-[.22em] text-[#FDF9EC] sm:mb-9 sm:px-4 sm:text-xs">
+          48-hour game jam
+        </p>
+        <h1 className="max-w-[94vw] font-chello text-[clamp(5.75rem,18vw,14rem)] leading-[.7] tracking-[-.07em] text-[#FDF9EC]">
           AXOLOTL
         </h1>
 
         {/* Subtext under the main heading SVG */}
         <p
-          className="font-chello text-xl sm:text-2xl md:text-3xl lg:text-4xl mt-3 sm:mt-5 tracking-wide text-[#FDF9EC]"
+          className="mt-1 font-chello text-[clamp(1.15rem,2.4vw,2.35rem)] tracking-wide text-[#FDF9EC] sm:-mt-2"
           style={{
             fontFamily: '"The Chello", serif',
             color: '#FDF9EC',
@@ -295,46 +235,36 @@ export const HeroSection = () => {
           Build the Unbuildable
         </p>
 
-        {/* Mobile-only: Register Fish button below subtext */}
-        <div className="flex sm:hidden pointer-events-auto mt-8">
+        <div className="mt-3 pointer-events-auto sm:mt-4">
           <button
             type="button"
             aria-label="Register"
             onClick={() => navigateTo('#register')}
-            className="group relative block focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95"
+            className="register-game-glare group relative inline-block focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95"
           >
             <img
               src="/assets/reguster_button.svg"
               alt="Register"
-              className="w-52 h-auto select-none"
-              style={{ filter: 'brightness(1)' }}
+              className="w-[clamp(10rem,22vw,18rem)] h-auto select-none"
             />
-          </button>
-        </div>
-
-        {/* CTA Buttons */}
-        <div className="flex flex-col sm:flex-row items-center gap-4 mt-6 sm:mt-10 pointer-events-auto">
-          {/* Primary — solid (desktop only) */}
-          <button
-            type="button"
-            onClick={() => navigateTo('#register')}
-            className="hidden sm:block font-malevice font-bold tracking-widest uppercase text-sm sm:text-base px-7 py-3 bg-[#FDF9EC] text-[#07090e] hover:bg-white transition-colors duration-200 cursor-pointer select-none"
-          >
-            ENTER THE VOID
-          </button>
-
-          {/* Secondary — ghost outline */}
-          <button
-            type="button"
-            onClick={() => document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' })}
-            className="font-malevice font-bold tracking-widest uppercase text-sm sm:text-base px-7 py-3 border border-[#FDF9EC]/60 text-[#FDF9EC] hover:border-[#FDF9EC] hover:text-white transition-colors duration-200 cursor-pointer select-none"
-          >
-            VIEW THE TRACKS
           </button>
         </div>
       </div>
 
-      <button type="button" onClick={() => document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' })} className="absolute bottom-8 right-6 z-20 flex flex-col items-center gap-1 text-[10px] font-bold uppercase tracking-[.18em] text-[#FDF9EC] sm:hidden"><span>Scroll</span><span className="animate-bounce text-lg">↓</span></button>
+      <button
+        type="button"
+        onClick={() => document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' })}
+        aria-label="Scroll to tracks"
+        className="absolute bottom-8 right-6 z-20 flex flex-col items-center gap-1 text-xs font-bold uppercase tracking-[.18em] text-[#FDF9EC] transition-[opacity,transform] duration-75 ease-out sm:bottom-10 sm:right-10 sm:text-sm"
+        style={{
+          opacity: scrollCueOpacity,
+          transform: `translateY(${(1 - scrollCueOpacity) * -18}px)`,
+          pointerEvents: scrollCueOpacity < 0.05 ? 'none' : 'auto',
+        }}
+      >
+        <span>Scroll</span>
+        <span className="animate-bounce text-lg">↓</span>
+      </button>
     </section>
   );
 };

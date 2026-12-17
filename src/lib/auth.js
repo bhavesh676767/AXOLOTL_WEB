@@ -37,7 +37,7 @@ export async function signInWithPassword({ email, password }) {
   return error ? { error: genericSignInMessage } : { data };
 }
 
-export async function registerWithPassword({ name, email, track, password }) {
+export async function registerWithPassword({ name, email, password }) {
   if (!configured()) return { error: unavailableMessage };
 
   const { data, error } = await supabase.auth.signUp({
@@ -49,7 +49,6 @@ export async function registerWithPassword({ name, email, track, password }) {
       // authorization, or Row Level Security decisions.
       data: {
         full_name: name.trim().slice(0, 80),
-        track,
       },
     },
   });

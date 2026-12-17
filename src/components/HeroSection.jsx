@@ -1,8 +1,9 @@
 import React, { useState, useRef, useEffect } from 'react';
 import { navigateTo } from '../utils/navigation';
+import { House, LogOut } from 'lucide-react';
 
 
-export const HeroSection = () => {
+export const HeroSection = ({ user, onSignOut }) => {
   const heroRef = useRef(null);
   const heroVideoRef = useRef(null);
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -10,6 +11,8 @@ export const HeroSection = () => {
   const [isInLoot, setIsInLoot] = useState(false);
   const [scrollCueOpacity, setScrollCueOpacity] = useState(1);
   const [signInFill, setSignInFill] = useState(0);
+  const [isMemberMenuOpen, setIsMemberMenuOpen] = useState(false);
+  const [memberMenuError, setMemberMenuError] = useState('');
 
   const videoSrc = '/assets/videos/bg_video_AXOLOTL.mp4';
 
@@ -95,6 +98,12 @@ export const HeroSection = () => {
   const signInForeground = isDarkNav ? '#FDF9EC' : '#07090e';
   const signInOutline = isDarkNav ? '#07090e' : '#FDF9EC';
 
+  const leaveAccount = async () => {
+    setMemberMenuError('');
+    const result = await onSignOut();
+    if (result.error) setMemberMenuError(result.error);
+  };
+
   return (
     <section
       id="hero"
@@ -153,8 +162,9 @@ export const HeroSection = () => {
         <div className="absolute top-[5.25rem] right-4 pointer-events-auto sm:top-8 sm:left-1/2 sm:right-auto sm:-translate-x-1/2">
           <button
             type="button"
-            onClick={() => navigateTo('#sign-in')}
-            className="group relative overflow-hidden rounded-full border px-3 py-2 text-[10px] font-bold uppercase tracking-widest transition-[border-color,color,transform] duration-300 hover:scale-105 sm:px-4 sm:text-xs"
+            onClick={() => navigateTo(user ? '#projects' : '#sign-in')}
+            aria-label={user ? 'Open dashboard' : 'Sign in'}
+            className="group relative flex min-h-9 items-center justify-center overflow-hidden rounded-full border px-3 py-2 text-[10px] font-bold uppercase tracking-widest transition-[border-color,color,transform] duration-300 hover:scale-105 sm:px-4 sm:text-xs"
             style={{
               borderColor: signInOutline,
               color: signInFill > 0.45 ? signInForeground : signInOutline,
@@ -165,7 +175,7 @@ export const HeroSection = () => {
               className="absolute inset-0 origin-left transition-[transform,background-color] duration-150 ease-out"
               style={{ backgroundColor: signInSurface, transform: `scaleX(${signInFill})` }}
             />
-            <span className="relative">Sign in</span>
+            <span className="relative">{user ? <House aria-hidden="true" className="h-4 w-4" /> : 'Sign in'}</span>
           </button>
         </div>
       </header>
@@ -236,18 +246,22 @@ export const HeroSection = () => {
         </p>
 
         <div className="mt-3 pointer-events-auto sm:mt-4">
-          <button
-            type="button"
-            aria-label="Register"
-            onClick={() => navigateTo('#register')}
-            className="register-game-glare group relative inline-block focus:outline-none cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95"
-          >
-            <img
-              src="/assets/reguster_button.svg"
-              alt="Register"
-              className="w-[clamp(10rem,22vw,18rem)] h-auto select-none"
-            />
-          </button>
+          {user ? (
+            <div className="group relative inline-block">
+              <div className={`absolute bottom-full left-1/2 z-20 flex -translate-x-1/2 gap-2 rounded-2xl border border-white/25 bg-[#fffdf7] p-2 shadow-2xl transition-all duration-200 ${isMemberMenuOpen ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'} group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100`}>
+                <button type="button" onClick={() => navigateTo('#projects')} aria-label="Open dashboard" title="Dashboard" className="rounded-xl bg-[#e7f1ec] p-3 text-[#0b5e62] transition hover:bg-[#cde5dc]"><House className="h-5 w-5" /></button>
+                <button type="button" onClick={leaveAccount} aria-label="Log out" title="Log out" className="rounded-xl bg-[#f1eeee] p-3 text-[#493c3c] transition hover:bg-[#e8d8d8]"><LogOut className="h-5 w-5" /></button>
+              </div>
+              <button type="button" aria-label="Account options" aria-expanded={isMemberMenuOpen} onClick={() => setIsMemberMenuOpen((open) => !open)} className="relative inline-block cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
+                <img src="/assets/reguster_button.svg" alt="" className="h-auto w-[clamp(10rem,22vw,18rem)] select-none grayscale opacity-60" />
+              </button>
+              {memberMenuError && <p role="alert" className="absolute left-1/2 top-full mt-2 w-max max-w-[18rem] -translate-x-1/2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-red-700">{memberMenuError}</p>}
+            </div>
+          ) : (
+            <button type="button" aria-label="Register" onClick={() => navigateTo('#register')} className="register-game-glare group relative inline-block cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95">
+              <img src="/assets/reguster_button.svg" alt="Register" className="h-auto w-[clamp(10rem,22vw,18rem)] select-none" />
+            </button>
+          )}
         </div>
       </div>
 

@@ -55,7 +55,7 @@ export default function AuthLayout({ register = false, onBack, children }) {
   }, [media]);
 
   return (
-    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#d6e1dc] p-4 sm:p-8">
+    <main className="relative grid min-h-screen place-items-center overflow-hidden bg-[#d6e1dc] p-4">
       <canvas
         ref={backdropRef}
         aria-hidden="true"
@@ -63,8 +63,8 @@ export default function AuthLayout({ register = false, onBack, children }) {
         style={{ backgroundImage: 'url(' + poster + ')' }}
       />
       <div aria-hidden="true" className="absolute inset-0 bg-[#fffdf7]/[.08]" />
-      <div className="relative isolate grid w-full max-w-5xl overflow-hidden rounded-[1.75rem] bg-[#fffdf7] p-3 shadow-[0_28px_80px_rgba(27,42,41,.26)] sm:grid-cols-2 sm:rounded-[2rem] sm:p-4">
-        <div className="relative isolate min-h-[280px] overflow-hidden rounded-[1.3rem] bg-[#155f69] sm:min-h-full">
+      <div className="relative isolate grid w-full max-w-[1320px] overflow-hidden rounded-[1.75rem] bg-[#fffdf7] p-3 shadow-[0_28px_80px_rgba(27,42,41,.26)] sm:rounded-[2rem] sm:p-4 lg:grid-cols-[minmax(320px,440px)_minmax(0,1fr)]">
+        <div className="relative isolate min-h-[240px] overflow-hidden rounded-[1.3rem] bg-[#155f69] lg:min-h-full">
           <video
             ref={videoRef}
             src={media + '.mp4'}
@@ -78,20 +78,20 @@ export default function AuthLayout({ register = false, onBack, children }) {
             {register ? 'Make something wild' : '48-hour game jam'}
           </div>
         </div>
-        <section className={`relative z-10 flex flex-col bg-white px-6 py-7 text-[#07090e] sm:px-9 sm:py-9 lg:px-12 lg:py-10 ${register ? 'min-h-[600px]' : 'min-h-[520px]'}`}>
+        <section className={`relative z-10 flex flex-col bg-white px-6 py-6 text-[#07090e] sm:px-9 lg:px-10 ${register ? 'min-h-[540px]' : 'min-h-[480px]'}`}>
           <button
             type="button"
             onClick={onBack}
-            className="-ml-3.5 mb-8 inline-flex w-fit items-center gap-2 px-3.5 py-2 text-xs font-semibold transition-colors hover:text-[#0b807b] focus-visible:outline-[#0b807b]"
+            className="-ml-3.5 mb-3 inline-flex w-fit items-center gap-2 px-3.5 py-2 text-xs font-semibold transition-colors hover:text-[#0b807b] focus-visible:outline-[#0b807b]"
           >
             <ArrowLeft aria-hidden="true" className="h-4 w-4" /> Back
           </button>
           {children}
-          <div className="mx-auto mt-8 flex w-full max-w-[25rem] items-center gap-3 border-t border-[#171a1d]/10 pt-5 text-[#171a1d]">
+          <div className="mx-auto mt-4 flex w-full max-w-[38rem] items-center gap-3 border-t border-[#171a1d]/10 pt-3 text-[#171a1d]">
             <span className="font-chello text-3xl leading-none">AXOLOTL</span>
             <span className="relative top-px max-w-[8rem] text-[8px] font-bold uppercase leading-[1.25] tracking-[.1em] text-[#171a1d]/45">Build the unbuildable</span>
           </div>
-          <div className="mx-auto mt-3 flex w-full max-w-[25rem] gap-4 text-[10px] text-[#171a1d]/55">
+          <div className="mx-auto mt-3 flex w-full max-w-[38rem] gap-4 text-[10px] text-[#171a1d]/55">
             <a href="/privacy.html" className="hover:text-[#0b807b] hover:underline">Privacy</a>
             <a href="/terms.html" className="hover:text-[#0b807b] hover:underline">Terms</a>
           </div>

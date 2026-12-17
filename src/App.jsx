@@ -8,8 +8,10 @@ import SponsorsSection from './components/SponsorsSection';
 import Footer from './components/Footer';
 import RegisterPage from './components/RegisterPage';
 import AccountPage from './components/AccountPage';
+import DashboardPage from './components/DashboardPage';
 import FaqSection from './components/FaqSection';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
+import { signOut } from './lib/auth';
 import { navigateTo } from './utils/navigation';
 
 function App() {
@@ -64,7 +66,15 @@ function App() {
 
   const backHome = () => { window.location.hash = ''; };
   const openProjects = () => navigateTo('#projects');
-  const page = route === '#register' ? <RegisterPage onBack={backHome} onAuthenticated={openProjects} /> : route === '#sign-in' ? <AccountPage onBack={backHome} onAuthenticated={openProjects} user={user} /> : route === '#forgot-password' ? <AccountPage mode="forgot" onBack={backHome} onAuthenticated={openProjects} user={user} /> : route === '#reset-password' ? <AccountPage mode="reset" onBack={backHome} onAuthenticated={openProjects} user={user} /> : route === '#projects' ? <AccountPage mode="projects" onBack={backHome} onAuthenticated={openProjects} user={user} /> : <main className="w-full min-h-screen bg-black"><HeroSection /><SecondSection /><HowToWinSection /><LootSection /><SponsorsSection /><FaqSection /><Footer /></main>;
+  const handleSignOut = async () => {
+    const result = await signOut();
+    if (!result.error) {
+      setUser(null);
+      window.location.hash = '';
+    }
+    return result;
+  };
+  const page = route === '#register' && !user ? <RegisterPage onBack={backHome} onAuthenticated={openProjects} /> : route === '#sign-in' && !user ? <AccountPage onBack={backHome} onAuthenticated={openProjects} user={user} /> : route === '#forgot-password' ? <AccountPage mode="forgot" onBack={backHome} onAuthenticated={openProjects} user={user} /> : route === '#reset-password' ? <AccountPage mode="reset" onBack={backHome} onAuthenticated={openProjects} user={user} /> : (route === '#projects' || (user && (route === '#sign-in' || route === '#register'))) && user ? <DashboardPage user={user} onSignOut={handleSignOut} /> : <main className="w-full min-h-screen bg-black"><HeroSection user={user} onSignOut={handleSignOut} /><SecondSection /><HowToWinSection /><LootSection /><SponsorsSection /><FaqSection /><Footer /></main>;
 
   return <>{page}<div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-[100] bg-[#07090e] transition-all duration-300 ${transitioning ? 'scale-100 opacity-80' : 'scale-110 opacity-0'}`} />{isLoading && <SitePreloader onComplete={() => setIsLoading(false)} minimumDuration={route === '' ? 1050 : 700} />}</>;
 }

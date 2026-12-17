@@ -21,7 +21,7 @@ export default function AuthSocialOptions({ disabled = false }) {
   };
 
   return (
-    <div className="mt-6">
+    <div className="mt-4">
       <div className="flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[.14em] text-[#171a1d]/38">
         <span className="h-px flex-1 bg-[#171a1d]/10" />
         Or continue with

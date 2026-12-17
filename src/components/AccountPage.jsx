@@ -27,7 +27,7 @@ export default function AccountPage({ mode = 'sign-in', onBack, onAuthenticated,
   const isForgot = mode === 'forgot';
   const isReset = mode === 'reset';
   const isProjects = mode === 'projects';
-  const heading = isProjects ? <>YOUR<br />PROJECTS.</> : isForgot ? <>RESET<br />PASSWORD.</> : isReset ? <>NEW<br />PASSWORD.</> : <>WELCOME<br />BACK.</>;
+  const heading = isProjects ? <>YOUR<br />PROJECTS.</> : isForgot ? <>RESET<br />PASSWORD.</> : isReset ? <>NEW<br />PASSWORD.</> : <>WELCOME BACK.</>;
 
   const submit = async (event) => {
     event.preventDefault();
@@ -67,7 +67,7 @@ export default function AccountPage({ mode = 'sign-in', onBack, onAuthenticated,
 
   return (
     <AuthLayout onBack={onBack}>
-      <div className="mx-auto my-auto w-full max-w-[25rem]">
+      <div className="mx-auto my-auto w-full max-w-[38rem]">
         <h1 className="font-malevice text-[clamp(3rem,4.3vw,4.4rem)] font-black leading-[.78] tracking-tight">{heading}</h1>
         {mode !== 'sign-in' && <p className="mt-5 text-sm leading-6 text-[#171a1d]/58">{isProjects ? `Signed in as ${user?.email ?? 'builder'}.` : isForgot ? 'Enter your email and we will send a secure recovery link.' : 'Choose a fresh, strong password for your account.'}</p>}
 
@@ -78,7 +78,7 @@ export default function AccountPage({ mode = 'sign-in', onBack, onAuthenticated,
             <button type="button" disabled={busy} onClick={leaveProjects} className="mt-5 inline-flex items-center gap-2 text-xs font-bold text-[#075c6b] hover:underline disabled:opacity-50"><LogOut className="h-3.5 w-3.5" /> Sign out</button>
           </div>
         ) : (
-          <form onSubmit={submit} className="mt-8 space-y-4">
+          <form onSubmit={submit} className="mt-5 space-y-3">
             {!isReset && <Field label="Email address"><input className={inputClass} value={email} onChange={(event) => setEmail(event.target.value)} type="email" required autoComplete="email" placeholder="Enter email" /></Field>}
             {!isForgot && <Field label={isReset ? 'New password' : 'Password'}><div className="relative"><input className={inputClass} value={password} onChange={(event) => setPassword(event.target.value)} type={showPassword ? 'text' : 'password'} required autoComplete={isReset ? 'new-password' : 'current-password'} minLength="12" placeholder={isReset ? 'Create a strong password' : 'Enter password'} /><button type="button" onClick={() => setShowPassword((visible) => !visible)} aria-label={showPassword ? 'Hide password' : 'Show password'} className="absolute right-4 top-1/2 -translate-y-1/2 text-[#171a1d]/38 transition hover:text-[#0b807b]">{showPassword ? <EyeOff className="h-4 w-4" /> : <Eye className="h-4 w-4" />}</button></div></Field>}
             {isReset && <Field label="Confirm new password"><input className={inputClass} value={confirmPassword} onChange={(event) => setConfirmPassword(event.target.value)} type="password" required autoComplete="new-password" minLength="12" placeholder="Repeat new password" /></Field>}
@@ -88,7 +88,7 @@ export default function AccountPage({ mode = 'sign-in', onBack, onAuthenticated,
         )}
 
         {!isProjects && <Feedback status={status} />}
-        {!isForgot && !isReset && !isProjects && <><p className="mt-6 text-center text-[11px] text-[#171a1d]/52">Don&apos;t have an account? <button type="button" onClick={() => navigateTo('#register')} className="font-bold text-[#0b807b] hover:underline">Register for the jam</button></p><AuthSocialOptions disabled={busy} /></>}
+        {!isForgot && !isReset && !isProjects && <><p className="mt-4 text-center text-[11px] text-[#171a1d]/52">Don&apos;t have an account? <button type="button" onClick={() => navigateTo('#register')} className="font-bold text-[#0b807b] hover:underline">Register for the jam</button></p><AuthSocialOptions disabled={busy} /></>}
       </div>
     </AuthLayout>
   );

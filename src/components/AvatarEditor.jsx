@@ -73,7 +73,7 @@ export default function AvatarEditor({ name, currentPath, onChange, preview }) {
     <div>
       <input ref={inputRef} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={choose} aria-label="Choose profile photo" />
       <button type="button" onClick={() => inputRef.current?.click()} className="group relative flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-[1.7rem] border border-[#0b6a6d]/15 bg-[#d8ece6] text-[#0b6a6d] transition hover:border-[#0b6a6d] focus-visible:outline-2 focus-visible:outline-[#0b807b]" aria-label="Change profile photo">
-        {visible ? <img src={visible} alt="Your profile preview" className="h-full w-full object-cover" /> : <span className="text-3xl font-black">{name?.trim()?.[0]?.toUpperCase() || <Camera className="h-7 w-7" />}</span>}
+        {visible ? <img src={visible} alt="Your profile preview" className={`h-full w-full ${visible.includes('/assets/pfp-presets/') ? 'object-contain' : 'object-cover'}`} /> : <span className="text-3xl font-black">{name?.trim()?.[0]?.toUpperCase() || <Camera className="h-7 w-7" />}</span>}
         <span className="absolute inset-x-0 bottom-0 flex justify-center bg-[#061d20]/80 py-1 text-white"><Camera className="h-4 w-4" /></span>
       </button>
       {error && <p role="alert" className="mt-2 text-xs font-semibold text-[#9c3131]">{error}</p>}

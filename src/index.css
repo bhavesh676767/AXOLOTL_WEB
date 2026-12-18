@@ -451,6 +451,21 @@
 
 @keyframes site-load { from { transform: scaleX(0); } to { transform: scaleX(1); } }
 
+.chat-panel-in { animation: chat-panel-in .28s cubic-bezier(.2,.8,.2,1) both; }
+.chat-panel-out { animation: chat-panel-out .26s ease-in both; }
+.chat-backdrop-in { animation: chat-backdrop-in .28s ease-out both; }
+.chat-backdrop-out { animation: chat-backdrop-out .26s ease-in both; }
+@keyframes chat-panel-in { from { opacity: 0; transform: translateY(12px) scale(.97); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes chat-panel-out { from { opacity: 1; transform: translateY(0) scale(1); } to { opacity: 0; transform: translateY(8px) scale(.98); } }
+@keyframes chat-backdrop-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes chat-backdrop-out { from { opacity: 1; } to { opacity: 0; } }
+
+@media (hover: hover) and (min-width: 1024px) {
+  .profile-team-action { opacity: 0; transform: translateY(6px); pointer-events: none; }
+  .group:hover .profile-team-action,
+  .group:focus-within .profile-team-action { opacity: 1; transform: translateY(0); pointer-events: auto; }
+}
+
 @media (prefers-reduced-motion: reduce) {
   .animate-wave-front,
   .animate-wave-back,
@@ -459,5 +474,6 @@
   }
   .site-preloader { transition-duration: .15s; }
   .site-preloader__fill { animation-duration: .15s; }
+  .chat-panel-in, .chat-panel-out, .chat-backdrop-in, .chat-backdrop-out { animation-duration: .01s; }
 }
 

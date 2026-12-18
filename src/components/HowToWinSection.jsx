@@ -30,28 +30,15 @@ const STEPS = [
   },
 ];
 
-/* ── Preloader ── */
-const Preloader = () => (
-  <section className="w-full min-h-[60vh] flex items-center justify-center bg-[#F9F7EB]">
-    <div className="w-8 h-8 border-2 border-[#07090e]/15 border-t-[#07090e] rounded-full animate-spin" />
-  </section>
-);
-
 /* ══════════════════════════════════════════════════════
    HowToWinSection
    ══════════════════════════════════════════════════════ */
 const HowToWinSection = () => {
-  const [loading, setLoading] = useState(true);
   const [activeIndex, setActiveIndex] = useState(0);
   const [isHovered, setIsHovered] = useState(false);
   const [selectedIndex, setSelectedIndex] = useState(null);
 
   const containerRef = useRef(null);
-
-  useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 350);
-    return () => clearTimeout(t);
-  }, []);
 
   // Click outside to unlock
   useEffect(() => {
@@ -86,8 +73,6 @@ const HowToWinSection = () => {
       setActiveIndex(index);
     }
   };
-
-  if (loading) return <Preloader />;
 
   const currentActive = selectedIndex !== null ? selectedIndex : activeIndex;
 

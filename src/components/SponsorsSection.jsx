@@ -1,11 +1,4 @@
-import React, { useState, useEffect } from 'react';
-
-/* ── Preloader ── */
-const Preloader = () => (
-  <section className="w-full min-h-[60vh] flex items-center justify-center bg-[#F9F7EB]">
-    <div className="w-8 h-8 border-2 border-[#07090e]/15 border-t-[#07090e] rounded-full animate-spin" />
-  </section>
-);
+import React from 'react';
 
 /* ── 4 Minimal, Bold & Cute Partner Slots ── */
 const SPONSOR_SLOTS = [
@@ -16,15 +9,6 @@ const SPONSOR_SLOTS = [
 ];
 
 const SponsorsSection = () => {
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 250);
-    return () => clearTimeout(t);
-  }, []);
-
-  if (loading) return <Preloader />;
-
   return (
     <section
       id="sponsors"

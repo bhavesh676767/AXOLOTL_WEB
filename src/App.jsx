@@ -85,7 +85,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (authReady && ['#projects', '#assembly', '#setup'].includes(route) && !user) navigateTo('#sign-in');
+    if (authReady && ['#projects', '#assembly', '#submission', '#setup'].includes(route) && !user) navigateTo('#sign-in');
   }, [authReady, route, user]);
 
   const backHome = () => { window.location.hash = ''; };
@@ -99,12 +99,14 @@ function App() {
     }
     return result;
   };
-  const accountRoute = ['#projects', '#assembly', '#setup', '#sign-in', '#register'].includes(route);
+  const accountRoute = ['#projects', '#assembly', '#submission', '#setup', '#sign-in', '#register'].includes(route);
   const completedProfile = Boolean(member?.profile && member?.privateDetails);
   const accountPage = !profileReady ? <main className="min-h-screen bg-[#f9f7eb]" />
     : profileError ? <main className="grid min-h-screen place-items-center bg-[#f9f7eb] p-6"><div className="rounded-2xl bg-white p-8 text-center"><p className="font-semibold">{profileError}</p><button type="button" onClick={() => setProfileAttempt((value) => value + 1)} className="mt-4 rounded-xl bg-[#0b6a6d] px-5 py-3 font-bold text-white">Retry</button></div></main>
     : !completedProfile || route === '#setup' ? <ProfileSetupPage key={user?.id + (route === '#setup' ? '-edit' : '-new')} user={user} profile={member?.profile} privateDetails={member?.privateDetails} onSaved={setMember} />
-    : <DashboardPage user={user} profile={member.profile} route={route} onSignOut={handleSignOut} />;
+    : <DashboardPage user={user} profile={member.profile} route={route} onSignOut={handleSignOut}
+      introSeen={member.privateDetails.dashboard_intro_seen}
+      onIntroSeen={() => setMember((current) => ({ ...current, privateDetails: { ...current.privateDetails, dashboard_intro_seen: true } }))} />;
   const page = user && accountRoute ? accountPage
     : route === '#register' && !user ? <RegisterPage onBack={backHome} onAuthenticated={openProjects} />
     : route === '#sign-in' && !user ? <AccountPage onBack={backHome} onAuthenticated={openProjects} user={user} />

@@ -1,4 +1,6 @@
 import { supabase } from './supabase';
+import { normalizeSocialUrl } from './socialLinks';
+import { defaultProfileColor } from './profileColor';
 
 export const skillLevels = [
   { value: 'not_him', label: 'Bro Is NOT Him', tone: 'slate', icon: 'circle' },
@@ -9,17 +11,24 @@ export const skillLevels = [
 ];
 
 export function avatarUrl(path) {
+  if (/^preset:(0[1-9]|1[0-4])$/.test(path || '')) return `/assets/pfp-presets/preset-${path.slice(-2)}.png`;
   if (!path || !supabase) return '';
   return supabase.storage.from('member-avatars').getPublicUrl(path).data.publicUrl;
 }
 
 export async function loadMyProfile(userId) {
   const [publicResult, privateResult] = await Promise.all([
-    supabase.from('member_profiles').select('id,full_name,bio,skill_level,avatar_path,created_at').eq('id', userId).maybeSingle(),
-    supabase.from('member_private').select('age,phone').eq('user_id', userId).maybeSingle(),
+    supabase.from('member_profiles').select('id,full_name,bio,skill_level,avatar_path,social_links,profile_color,created_at').eq('id', userId).maybeSingle(),
+    supabase.from('member_private').select('age,phone,dashboard_intro_seen').eq('user_id', userId).maybeSingle(),
   ]);
   if (publicResult.error || privateResult.error) throw new Error('Could not load your profile. Please retry.');
   return { profile: publicResult.data, privateDetails: privateResult.data };
+}
+
+export async function markDashboardIntroSeen(userId) {
+  const { error } = await supabase.from('member_private')
+    .update({ dashboard_intro_seen: true }).eq('user_id', userId);
+  if (error) throw new Error('Could not save dashboard tips.');
 }
 
 export async function loadAssembly() {
@@ -27,13 +36,28 @@ export async function loadAssembly() {
   const pageSize = 200;
   for (let offset = 0; ; offset += pageSize) {
     const { data, error } = await supabase.from('member_profiles')
-      .select('id,full_name,bio,skill_level,avatar_path,created_at')
+      .select('id,full_name,bio,skill_level,avatar_path,social_links,profile_color,created_at')
       .order('created_at', { ascending: false }).order('id', { ascending: false })
       .range(offset, offset + pageSize - 1);
     if (error) throw new Error('Could not load the Assembly. Please retry.');
     members.push(...data);
     if (data.length < pageSize) return members;
   }
+}
+
+let assemblyCache = null;
+let assemblyFetchedAt = 0;
+let assemblyRequest = null;
+
+export function loadAssemblyCached() {
+  if (assemblyCache && Date.now() - assemblyFetchedAt < 60_000) return Promise.resolve(assemblyCache);
+  if (assemblyRequest) return assemblyRequest;
+  assemblyRequest = loadAssembly().then((members) => {
+    assemblyCache = members;
+    assemblyFetchedAt = Date.now();
+    return members;
+  }).finally(() => { assemblyRequest = null; });
+  return assemblyRequest;
 }
 
 export async function saveMemberProfile(userId, values, previousAvatarPath) {
@@ -46,8 +70,12 @@ export async function saveMemberProfile(userId, values, previousAvatarPath) {
   if (!/^\+?[0-9]{7,15}$/.test(phone)) throw new Error('Enter a valid phone number with country code.');
   if (bio.length > 240) throw new Error('Keep your bio under 240 characters.');
   if (!skillLevels.some((option) => option.value === values.skillLevel)) throw new Error('Choose a skill level.');
+  const socialLinks = (values.socialLinks || []).map(normalizeSocialUrl);
+  if (socialLinks.length > 12 || new Set(socialLinks).size !== socialLinks.length) throw new Error('Add up to 12 different links.');
+  const profileColor = values.profileColor || defaultProfileColor(userId);
+  if (!/^#[0-9a-f]{6}$/i.test(profileColor)) throw new Error('Choose a valid profile color.');
 
-  let avatarPath = previousAvatarPath || null;
+  let avatarPath = values.avatarRemove ? null : values.avatarPreset || previousAvatarPath || null;
   let uploadedPath = null;
   if (values.avatarBlob) {
     uploadedPath = `${userId}/${crypto.randomUUID()}.webp`;
@@ -58,16 +86,16 @@ export async function saveMemberProfile(userId, values, previousAvatarPath) {
     avatarPath = uploadedPath;
   }
 
-  const { error: privateError } = await supabase.from('member_private').upsert({ user_id: userId, age, phone, updated_at: new Date().toISOString() });
+  const { error: privateError } = await supabase.from('member_private').upsert({ user_id: userId, age, phone, dashboard_intro_seen: Boolean(values.dashboardIntroSeen), updated_at: new Date().toISOString() });
   const { error: profileError } = privateError ? { error: privateError } : await supabase.from('member_profiles').upsert({
     id: userId, full_name: fullName, bio, skill_level: values.skillLevel,
-    avatar_path: avatarPath, updated_at: new Date().toISOString(),
+    avatar_path: avatarPath, social_links: socialLinks, profile_color: profileColor.toLowerCase(), updated_at: new Date().toISOString(),
   });
   if (profileError) {
     if (uploadedPath) await supabase.storage.from('member-avatars').remove([uploadedPath]);
     throw new Error('Could not save your profile. Please try again.');
   }
-  if (uploadedPath && previousAvatarPath && previousAvatarPath.startsWith(`${userId}/`)) {
+  if (avatarPath !== previousAvatarPath && previousAvatarPath?.startsWith(`${userId}/`)) {
     await supabase.storage.from('member-avatars').remove([previousAvatarPath]);
   }
   return loadMyProfile(userId);

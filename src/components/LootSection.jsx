@@ -1,13 +1,6 @@
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import DitherTransition from './DitherTransition';
 
-
-/* ── Preloader ── */
-const Preloader = () => (
-  <section className="w-full min-h-[60vh] flex items-center justify-center bg-[#07090e]">
-    <div className="w-8 h-8 border-2 border-white/10 border-t-white/60 rounded-full animate-spin" />
-  </section>
-);
 
 /*
   Bento grid (desktop, 12-col):
@@ -112,15 +105,6 @@ const LootCard = ({ item }) => {
    LootSection
    ══════════════════════════════════════════════════════ */
 const LootSection = () => {
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 300);
-    return () => clearTimeout(t);
-  }, []);
-
-  if (loading) return <Preloader />;
-
   return (
     <section
       id="loot"

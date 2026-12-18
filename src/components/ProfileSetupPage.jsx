@@ -1,8 +1,11 @@
-import { useState } from 'react';
-import { ArrowRight, Check, CircleHelp, Crown, Flame, Sparkles, Target } from 'lucide-react';
+import { useEffect, useRef, useState } from 'react';
+import { ArrowRight, Check, ChevronDown, CircleHelp, Crown, Flame, Plus, Sparkles, Target, X } from 'lucide-react';
 import AuthLayout from './AuthLayout';
 import AvatarEditor from './AvatarEditor';
-import { saveMemberProfile, skillLevels } from '../lib/profile';
+import { avatarUrl, saveMemberProfile, skillLevels } from '../lib/profile';
+import { defaultProfileColor, profileTint, suggestedProfileColors } from '../lib/profileColor';
+import { normalizeSocialUrl, socialLinkInfo } from '../lib/socialLinks';
+import { supabase } from '../lib/supabase';
 import { navigateTo } from '../utils/navigation';
 
 const icons = { circle: CircleHelp, sparkles: Sparkles, target: Target, flame: Flame, crown: Crown };
@@ -14,22 +17,56 @@ const colors = {
   purple: 'text-[#733dab] bg-[#f4ebff] border-[#d9bbee]',
 };
 const fieldClass = 'mt-2 w-full rounded-xl border border-[#dce1df] bg-[#f7f8f6] px-4 py-3.5 text-sm font-semibold text-[#171a1d] outline-none transition placeholder:font-medium placeholder:text-[#818b89] focus:border-[#0b807b] focus:bg-white focus:ring-4 focus:ring-[#0b807b]/10';
+const presets = Array.from({ length: 14 }, (_, index) => `preset:${String(index + 1).padStart(2, '0')}`);
 
 export default function ProfileSetupPage({ user, profile, privateDetails, onSaved }) {
   const [step, setStep] = useState(0);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
+  const [notice, setNotice] = useState('');
+  const [linkInput, setLinkInput] = useState('');
+  const [skillOpen, setSkillOpen] = useState(false);
+  const [presetPreview, setPresetPreview] = useState(null);
+  const [presetZoom, setPresetZoom] = useState(1);
+  const skillRef = useRef(null);
   const [confirmed, setConfirmed] = useState(Boolean(profile));
   const [form, setForm] = useState({
     fullName: profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || '',
+    email: user.email || '',
     age: privateDetails?.age?.toString() || '',
     phone: privateDetails?.phone || '',
     bio: profile?.bio || '',
     skillLevel: profile?.skill_level || '',
+    socialLinks: profile?.social_links || [],
+    profileColor: profile?.profile_color || defaultProfileColor(user.id),
+    dashboardIntroSeen: privateDetails?.dashboard_intro_seen || false,
     avatarBlob: null,
+    avatarPreset: profile?.avatar_path?.startsWith('preset:') ? profile.avatar_path : null,
+    avatarRemove: false,
     preview: '',
   });
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
+  useEffect(() => {
+    const close = (event) => { if (!skillRef.current?.contains(event.target)) setSkillOpen(false); };
+    document.addEventListener('pointerdown', close);
+    return () => document.removeEventListener('pointerdown', close);
+  }, []);
+  useEffect(() => {
+    if (!presetPreview) return undefined;
+    const close = (event) => { if (event.key === 'Escape') setPresetPreview(null); };
+    window.addEventListener('keydown', close);
+    return () => window.removeEventListener('keydown', close);
+  }, [presetPreview]);
+  const addLink = () => {
+    try {
+      const url = normalizeSocialUrl(linkInput);
+      if (form.socialLinks.includes(url)) throw new Error('That link is already on your profile.');
+      if (form.socialLinks.length >= 12) throw new Error('You can add up to 12 links.');
+      update('socialLinks', [...form.socialLinks, url]);
+      setLinkInput('');
+      setError('');
+    } catch (failure) { setError(failure.message); }
+  };
   const next = (event) => {
     event.preventDefault();
     if (form.fullName.trim().length < 2 || form.fullName.trim().length > 80) return setError('Enter your full name.');
@@ -44,8 +81,16 @@ export default function ProfileSetupPage({ user, profile, privateDetails, onSave
     setError('');
     setBusy(true);
     try {
-      const saved = await saveMemberProfile(user.id, form, profile?.avatar_path);
+      const pendingUrl = linkInput.trim() ? normalizeSocialUrl(linkInput) : null;
+      const socialLinks = pendingUrl && !form.socialLinks.includes(pendingUrl) ? [...form.socialLinks, pendingUrl] : form.socialLinks;
+      const saved = await saveMemberProfile(user.id, { ...form, socialLinks }, profile?.avatar_path);
       onSaved(saved);
+      if (profile && form.email.trim().toLowerCase() !== user.email?.toLowerCase()) {
+        const { error: emailError } = await supabase.auth.updateUser({ email: form.email.trim().toLowerCase() });
+        if (emailError) { setError('Your profile was saved, but we could not request the email change. Try again.'); return; }
+        setNotice('Profile saved. Confirm your new email using the link sent to your inbox.');
+        return;
+      }
       navigateTo('#projects');
     } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
@@ -56,21 +101,26 @@ export default function ProfileSetupPage({ user, profile, privateDetails, onSave
       <div className="flex items-center justify-between gap-4"><span className="text-[11px] font-extrabold uppercase tracking-[.18em] text-[#0b807b]">{profile ? 'Edit profile' : 'One quick setup'}</span><span className="text-xs font-bold text-[#788480]">{step + 1} / 2</span></div>
       <h1 className="mt-3 font-malevice text-[clamp(2.6rem,4vw,3.8rem)] font-black leading-[.9]">{step === 0 ? 'YOUR DETAILS.' : 'YOUR VIBE.'}</h1>
       {step === 0 ? <form onSubmit={next} className="mt-6 grid gap-4 sm:grid-cols-2">
-        <div className="flex items-center gap-4 sm:col-span-2"><AvatarEditor name={form.fullName} currentPath={profile?.avatar_path} preview={form.preview} onChange={(blob, preview) => setForm((current) => ({ ...current, avatarBlob: blob, preview }))} /><div><p className="text-sm font-bold">Profile photo</p><p className="mt-1 text-xs leading-5 text-[#71807a]">Optional. Tap to upload and adjust.</p></div></div>
+        <div className="flex items-center gap-4 sm:col-span-2"><AvatarEditor name={form.fullName} currentPath={form.avatarRemove ? null : profile?.avatar_path} preview={form.preview || (form.avatarPreset ? avatarUrl(form.avatarPreset) : '')} onChange={(blob, preview) => setForm((current) => ({ ...current, avatarBlob: blob, avatarPreset: null, avatarRemove: false, preview }))} /><div><p className="text-sm font-bold">Profile photo</p><p className="mt-1 text-xs leading-5 text-[#71807a]">Upload and adjust, or choose a preset below.</p>{(profile?.avatar_path || form.avatarPreset || form.avatarBlob) && !form.avatarRemove && <button type="button" onClick={() => setForm((current) => ({ ...current, avatarBlob: null, avatarPreset: null, avatarRemove: true, preview: '' }))} className="mt-1.5 text-[11px] font-semibold text-[#a04747] hover:underline">Remove photo</button>}</div></div>
+        <div className="min-w-0 sm:col-span-2"><p className="mb-2 text-[11px] font-bold text-[#596862]">Choose a preset</p><div role="group" aria-label="Profile photo presets" className="flex gap-2 overflow-x-auto pb-2">{presets.map((preset, index) => <button key={preset} type="button" onClick={() => { setPresetZoom(1); setPresetPreview(preset); }} aria-label={`Preview profile photo preset ${index + 1}`} aria-pressed={form.avatarPreset === preset} className={`h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 bg-[#f0f3ef] transition hover:scale-105 ${form.avatarPreset === preset ? 'border-[#0b807b] ring-2 ring-[#a6d8c7]' : 'border-transparent'}`}><img src={avatarUrl(preset)} alt="" loading="lazy" decoding="async" width="56" height="56" className="h-full w-full object-contain" /></button>)}</div></div>
         <label className="text-xs font-bold">Full name<input autoFocus required maxLength="80" autoComplete="name" value={form.fullName} onChange={(event) => update('fullName', event.target.value)} className={fieldClass} placeholder="Your full name" /></label>
-        <label className="text-xs font-bold">Email<input readOnly value={user.email || ''} className={`${fieldClass} cursor-default text-[#596662]`} aria-description="Email comes from your signed-in account" /></label>
+        <label className="text-xs font-bold">Email<input required type="email" readOnly={!profile} autoComplete="email" value={form.email} onChange={(event) => update('email', event.target.value)} className={`${fieldClass} ${profile ? '' : 'cursor-default text-[#596662]'}`} aria-description={profile ? 'Email changes need confirmation' : 'Email comes from your signed-in account'} /></label>
         <label className="text-xs font-bold">Age<input required type="number" inputMode="numeric" min="1" max="120" value={form.age} onChange={(event) => update('age', event.target.value)} className={fieldClass} placeholder="Your age" /></label>
         <label className="text-xs font-bold">Phone number<input required type="tel" autoComplete="tel" value={form.phone} onChange={(event) => update('phone', event.target.value)} className={fieldClass} placeholder="+91 9876543210" /></label>
         <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-[#52605c] sm:col-span-2"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="h-4 w-4 accent-[#0b807b]" /> Name and email look right</label>
         <button type="submit" className="flex items-center justify-center gap-2 rounded-xl bg-[#0b6a6d] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#08575a] sm:col-span-2">Continue <ArrowRight className="h-4 w-4" /></button>
       </form> : <form onSubmit={submit} className="mt-6">
         <p className="text-sm font-bold">Pick your skill level</p>
-        <div className="mt-3 grid gap-2 sm:grid-cols-2">{skillLevels.map((option) => { const Icon = icons[option.icon]; return <button key={option.value} type="button" onClick={() => update('skillLevel', option.value)} aria-pressed={form.skillLevel === option.value} className={`flex min-h-12 items-center gap-3 rounded-xl border px-3 text-left text-xs font-bold transition hover:scale-[1.01] ${colors[option.tone]} ${form.skillLevel === option.value ? 'ring-2 ring-[#0b807b] ring-offset-2' : ''}`}><Icon className="h-5 w-5 shrink-0" /><span className="flex-1">{option.label}</span>{form.skillLevel === option.value && <Check className="h-4 w-4" />}</button>; })}</div>
+        <div ref={skillRef} className="relative mt-3"><button type="button" aria-haspopup="listbox" aria-expanded={skillOpen} aria-label="Skill level" onClick={() => setSkillOpen((open) => !open)} onKeyDown={(event) => { if (event.key === 'Escape') setSkillOpen(false); if (event.key === 'ArrowDown') { event.preventDefault(); setSkillOpen(true); } }} className="flex min-h-[3.25rem] w-full items-center gap-3 rounded-xl border border-[#dce1df] bg-[#f7f8f6] px-4 py-3 text-left text-sm font-bold text-[#171a1d] focus:border-[#0b807b] focus:outline-none focus:ring-4 focus:ring-[#0b807b]/10">{(() => { const selected = skillLevels.find((option) => option.value === form.skillLevel); if (!selected) return <span className="flex-1 text-[#7b8781]">Choose your level</span>; const Icon = icons[selected.icon]; return <><Icon className="h-5 w-5" style={{ color: { slate: '#526477', blue: '#315bc3', teal: '#087a70', orange: '#b45418', purple: '#733dab' }[selected.tone] }} /><span className="flex-1">{selected.label}</span></>; })()}<ChevronDown className={`h-4 w-4 shrink-0 text-[#66746d] transition ${skillOpen ? 'rotate-180' : ''}`} /></button>{skillOpen && <div role="listbox" aria-label="Skill levels" className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-xl border border-[#dce1df] bg-white p-1.5 shadow-[0_16px_35px_rgba(18,42,34,.16)]">{skillLevels.map((option) => { const Icon = icons[option.icon]; return <button key={option.value} type="button" role="option" aria-selected={form.skillLevel === option.value} onClick={() => { update('skillLevel', option.value); setSkillOpen(false); }} className={`mb-1 flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-xs font-bold last:mb-0 ${colors[option.tone]}`}><Icon className="h-5 w-5 shrink-0" /><span className="flex-1">{option.label}</span>{form.skillLevel === option.value && <Check className="h-4 w-4" />}</button>; })}</div>}</div>
+        <div className="mt-5"><p className="text-xs font-bold">Profile color</p><div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Suggested profile colors">{suggestedProfileColors.map((color) => <button key={color} type="button" onClick={() => update('profileColor', color)} aria-label={`Choose profile color ${color}`} aria-pressed={form.profileColor === color} className={`h-8 w-8 rounded-full border-2 border-white shadow-sm transition hover:scale-110 ${form.profileColor === color ? 'ring-2 ring-[#101519] ring-offset-1' : ''}`} style={{ backgroundColor: color }} />)}<label className="relative flex h-8 w-8 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-white bg-gradient-to-br from-pink-300 via-yellow-200 to-cyan-300 shadow-sm" title="Custom color"><span className="sr-only">Custom profile color</span><input type="color" value={form.profileColor} onChange={(event) => update('profileColor', event.target.value)} aria-label="Custom profile color" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" /></label></div><div className="mt-3 flex items-center gap-3 rounded-full px-3 py-2 text-xs font-bold" style={{ backgroundColor: profileTint(form.profileColor) }}><span className="h-5 w-5 rounded-full" style={{ backgroundColor: form.profileColor }} /> This is your profile color</div></div>
         <label className="mt-5 block text-xs font-bold">A little about you <span className="font-medium text-[#87918d]">optional</span><textarea value={form.bio} onChange={(event) => update('bio', event.target.value)} maxLength="240" rows="2" className={`${fieldClass} resize-none`} placeholder="What do you love to make?" /></label>
+        <div className="mt-5"><label htmlFor="social-link" className="text-xs font-bold">Your links <span className="font-medium text-[#87918d]">optional</span></label><div className="mt-2 flex gap-2"><input id="social-link" type="text" inputMode="url" value={linkInput} onChange={(event) => setLinkInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addLink(); } }} className={`${fieldClass} mt-0 min-w-0 flex-1`} placeholder="instagram.com/you or any website" /><button type="button" onClick={addLink} aria-label="Add link" className="flex w-12 shrink-0 items-center justify-center rounded-xl border border-[#c6d6d0] text-[#0b6a6d] hover:bg-[#eef7f2]"><Plus className="h-5 w-5" /></button></div><div className="mt-2 flex flex-wrap gap-2">{form.socialLinks.map((url) => { const info = socialLinkInfo(url); const Icon = info.icon; return <span key={url} className="inline-flex max-w-full items-center gap-2 rounded-full bg-[#f0f5f2] py-1.5 pl-3 pr-1.5 text-xs font-bold text-[#34423d]"><Icon className="h-4 w-4 shrink-0" style={{ color: info.color }} /><span className="max-w-28 truncate">{info.label}</span><button type="button" onClick={() => update('socialLinks', form.socialLinks.filter((item) => item !== url))} aria-label={`Remove ${info.label} link`} className="rounded-full p-1 hover:bg-[#dce9e2]"><X className="h-3.5 w-3.5" /></button></span>; })}</div></div>
         <div className="mt-5 flex gap-2"><button type="button" onClick={() => setStep(0)} className="rounded-xl border border-[#ccd6d2] px-5 py-3.5 text-sm font-bold hover:bg-[#f2f6f4]">Back</button><button type="submit" disabled={busy || !form.skillLevel} className="flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0b6a6d] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#08575a] disabled:cursor-not-allowed disabled:opacity-45">{busy ? 'Saving…' : profile ? 'Save profile' : 'Join the Assembly'} <ArrowRight className="h-4 w-4" /></button></div>
       </form>}
       {error && <p role="alert" className="mt-4 rounded-xl bg-[#fff0ef] px-4 py-3 text-xs font-semibold text-[#9c3131]">{error}</p>}
-      <p className="mt-4 text-[11px] leading-5 text-[#82908a]">Your age, phone, and email stay private. Assembly members see your name, photo, bio, and skill level.</p>
+      {notice && <div role="status" className="mt-4 rounded-xl bg-[#e6f5ed] px-4 py-3 text-xs font-semibold text-[#0b6a6d]">{notice}<button type="button" onClick={() => navigateTo('#projects')} className="ml-2 underline">Go to dashboard</button></div>}
+      <p className="mt-4 text-[11px] leading-5 text-[#82908a]">Your age, phone, and email stay private. Assembly members see your name, photo, bio, skill level, and links.</p>
+      {presetPreview && <div className="fixed inset-0 z-[160] grid place-items-center bg-[#071b1d]/75 p-3 sm:p-6" role="dialog" aria-modal="true" aria-label="Preview profile photo preset"><div className="w-full max-w-[520px] rounded-[1.5rem] bg-white p-4 shadow-2xl sm:p-6"><div className="flex items-center justify-between"><h2 className="text-base font-extrabold">Preview preset</h2><button type="button" onClick={() => setPresetPreview(null)} aria-label="Close preset preview" className="rounded-lg p-2 hover:bg-[#f0f4f0]"><X className="h-5 w-5" /></button></div><div className="mt-3 flex h-[min(55dvh,420px)] items-center justify-center overflow-hidden rounded-xl bg-[#e9ede9]"><img src={avatarUrl(presetPreview)} alt="Full preset preview" className="max-h-full max-w-full object-contain transition-transform duration-200" style={{ transform: `scale(${presetZoom})` }} /></div><label className="mt-4 block text-xs font-bold text-[#596862]">Zoom image<input type="range" min="0.7" max="2" step="0.05" value={presetZoom} onChange={(event) => setPresetZoom(Number(event.target.value))} className="mt-2 w-full accent-[#0b807b]" /></label><button type="button" onClick={() => { setForm((current) => ({ ...current, avatarPreset: presetPreview, avatarBlob: null, avatarRemove: false, preview: '' })); setPresetPreview(null); }} className="mt-4 w-full rounded-xl bg-[#0b6a6d] px-5 py-3 text-sm font-bold text-white hover:bg-[#08575a]">Use this preset</button></div></div>}
     </div>
   </AuthLayout>;
 }

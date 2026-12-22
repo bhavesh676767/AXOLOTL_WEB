@@ -129,11 +129,11 @@ export const HeroSection = ({ user, onSignOut }) => {
       {/* Sticky Top Navigation Bar */}
       <header className="fixed top-0 left-0 w-full z-40 pointer-events-none" style={{ willChange: 'transform', transform: 'translateZ(0)' }}>
         {/* Top Left Logo with Screen Blend Mode (turns black in second section) */}
-        <div className="absolute top-6 left-6 sm:top-8 sm:left-8 pointer-events-auto">
+        <div className="absolute top-9 left-6 sm:top-8 sm:left-8 lg:top-10 lg:left-11 pointer-events-auto">
           <img
             src="/assets/logo.png?v=2"
             alt="Axolotl Mascot Logo"
-            className="w-16 sm:w-20 md:w-24 lg:w-28 h-auto select-none transition-all duration-300 hover:scale-105"
+            className="w-20 md:w-24 lg:w-36 h-auto select-none transition-all duration-300 hover:scale-105"
             style={{
               mixBlendMode: isDarkNav ? 'normal' : 'screen',
               filter: isDarkNav ? 'brightness(0)' : 'brightness(1)',
@@ -148,23 +148,23 @@ export const HeroSection = ({ user, onSignOut }) => {
           onClick={toggleMenu}
           aria-expanded={isMenuOpen}
           aria-label="Toggle navigation sheet"
-          className="absolute -top-12 -right-5 pointer-events-auto select-none focus:outline-none cursor-pointer group z-50 sm:-top-10 sm:right-6"
+          className="absolute -top-11 -right-7 pointer-events-auto select-none focus:outline-none cursor-pointer group z-50 sm:-top-10 sm:right-6 lg:-right-3"
         >
           <img
             src="/assets/lifebuoy.png?v=3"
             alt="Lifebuoy Menu"
-            className={`w-28 sm:w-36 md:w-40 lg:w-44 max-w-none h-auto posterize-rotate ${
+            className={`w-28 min-[400px]:w-36 md:w-40 lg:w-44 max-w-none h-auto posterize-rotate ${
               isMenuOpen ? 'rotate-[360deg]' : 'rotate-0'
             }`}
           />
         </button>
 
-        <div className="absolute top-8 left-1/2 -translate-x-1/2 pointer-events-auto lg:top-40 lg:left-auto lg:right-8 lg:translate-x-0">
+        <div className="absolute top-11 left-1/2 -translate-x-1/2 pointer-events-auto sm:top-8 lg:top-[42px]">
           <button
             type="button"
             onClick={() => navigateTo(user ? '#projects' : '#sign-in')}
             aria-label={user ? 'Open dashboard' : 'Sign in'}
-            className="group relative flex min-h-9 items-center justify-center overflow-hidden rounded-full border px-3 py-2 text-[10px] font-bold uppercase tracking-widest transition-[border-color,color,transform] duration-300 hover:scale-105 sm:px-4 sm:text-xs"
+            className="group relative flex min-h-9 items-center justify-center overflow-hidden rounded-full border px-5 py-2.5 text-xs font-bold uppercase tracking-widest transition-[border-color,color,transform] duration-300 hover:scale-105 sm:px-4 sm:py-2 lg:px-6 lg:py-3.5"
             style={{
               borderColor: signInOutline,
               color: signInFill > 0.45 ? signInForeground : signInOutline,
@@ -226,17 +226,17 @@ export const HeroSection = ({ user, onSignOut }) => {
       />
 
       {/* Centered Brand Content */}
-      <div className="relative z-10 flex w-full -translate-y-[3vh] flex-col items-center justify-center px-6 text-center pointer-events-none sm:-translate-y-[5vh]">
-        <p className="mb-7 rounded-full border border-[#FDF9EC]/70 px-3 py-2 font-space text-[10px] font-bold uppercase leading-none tracking-[.22em] text-[#FDF9EC] sm:mb-9 sm:px-4 sm:text-xs">
+      <div className="relative z-10 flex w-full -translate-y-[5vh] flex-col items-center justify-center px-6 text-center pointer-events-none lg:translate-y-[1.5vh]">
+        <p className="mb-9 rounded-full border border-[#FDF9EC]/70 px-5 py-2.5 font-space text-xs font-bold uppercase leading-none tracking-[.22em] text-[#FDF9EC] sm:px-4 sm:py-2 lg:mb-10 lg:py-3 lg:text-base">
           48-hour game jam
         </p>
-        <h1 className="max-w-[94vw] font-chello text-[clamp(5.75rem,18vw,14rem)] leading-[.7] tracking-[-.07em] text-[#FDF9EC]">
+        <h1 className="max-w-[94vw] font-chello text-[23vw] leading-[.7] tracking-[-.07em] text-[#FDF9EC] sm:text-[clamp(5.75rem,18vw,14rem)]">
           AXOLOTL
         </h1>
 
         {/* Subtext under the main heading SVG */}
         <p
-          className="mt-1 font-chello text-[clamp(1.15rem,2.4vw,2.35rem)] tracking-wide text-[#FDF9EC] sm:-mt-2"
+          className="mt-1 font-chello text-[clamp(1.3rem,5.4vw,1.65rem)] tracking-wide text-[#FDF9EC] sm:-mt-2 sm:text-[clamp(1.15rem,2.4vw,2.35rem)]"
           style={{
             fontFamily: '"The Chello", serif',
             color: '#FDF9EC',
@@ -245,7 +245,7 @@ export const HeroSection = ({ user, onSignOut }) => {
           Build the Unbuildable
         </p>
 
-        <div className="mt-8 pointer-events-auto sm:mt-4">
+        <div className="mt-5 pointer-events-auto sm:mt-4 lg:mt-5">
           {user ? (
             <div className="group relative inline-block">
               <div className={`absolute bottom-full left-1/2 z-20 flex -translate-x-1/2 gap-2 rounded-2xl border border-white/25 bg-[#fffdf7] p-2 shadow-2xl transition-all duration-200 ${isMemberMenuOpen ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'} group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100`}>
@@ -253,13 +253,13 @@ export const HeroSection = ({ user, onSignOut }) => {
                 <button type="button" onClick={leaveAccount} aria-label="Log out" title="Log out" className="rounded-xl bg-[#f1eeee] p-3 text-[#493c3c] transition hover:bg-[#e8d8d8]"><LogOut className="h-5 w-5" /></button>
               </div>
               <button type="button" aria-label="Account options" aria-expanded={isMemberMenuOpen} onClick={() => setIsMemberMenuOpen((open) => !open)} className="relative inline-block cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-                <img src="/assets/reguster_button.svg" alt="" className="h-auto w-[clamp(13rem,65vw,16rem)] select-none grayscale opacity-60 sm:w-[clamp(10rem,22vw,18rem)]" />
+                <img src="/assets/reguster_button.svg" alt="" className="h-auto w-[clamp(13rem,60vw,19rem)] select-none grayscale opacity-60 sm:w-[clamp(10rem,22vw,18rem)]" />
               </button>
               {memberMenuError && <p role="alert" className="absolute left-1/2 top-full mt-2 w-max max-w-[18rem] -translate-x-1/2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-red-700">{memberMenuError}</p>}
             </div>
           ) : (
             <button type="button" aria-label="Register" onClick={() => navigateTo('#register')} className="register-game-glare group relative inline-block cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95">
-              <img src="/assets/reguster_button.svg" alt="Register" className="h-auto w-[clamp(13rem,65vw,16rem)] select-none sm:w-[clamp(10rem,22vw,18rem)]" />
+              <img src="/assets/reguster_button.svg" alt="Register" className="h-auto w-[clamp(13rem,60vw,19rem)] select-none sm:w-[clamp(10rem,22vw,18rem)]" />
             </button>
           )}
         </div>
@@ -269,10 +269,10 @@ export const HeroSection = ({ user, onSignOut }) => {
         type="button"
         onClick={() => document.getElementById('tracks')?.scrollIntoView({ behavior: 'smooth' })}
         aria-label="Scroll to tracks"
-        className="absolute bottom-8 right-6 z-20 flex flex-col items-center gap-1 text-xs font-bold uppercase tracking-[.18em] text-[#FDF9EC] transition-[opacity,transform] duration-75 ease-out sm:bottom-10 sm:right-10 sm:text-sm"
+        className="hero-scroll-cue absolute bottom-[calc(2rem+3.5vh)] left-1/2 z-20 flex flex-col items-center gap-1 text-xs font-bold uppercase tracking-[.18em] text-[#FDF9EC] transition-[opacity,transform] duration-75 ease-out sm:bottom-10 sm:left-auto sm:right-10 sm:text-sm lg:hidden"
         style={{
           opacity: scrollCueOpacity,
-          transform: `translateY(${(1 - scrollCueOpacity) * -18}px)`,
+          '--scroll-cue-shift': `${(1 - scrollCueOpacity) * -18}px`,
           pointerEvents: scrollCueOpacity < 0.05 ? 'none' : 'auto',
         }}
       >

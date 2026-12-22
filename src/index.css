@@ -366,6 +366,11 @@
 }
 
 /* ── Register button metallic sheen, clipped to the lettering ── */
+.hero-scroll-cue { transform: translate(-50%, var(--scroll-cue-shift, 0px)); }
+@media (min-width: 640px) {
+  .hero-scroll-cue { transform: translateY(var(--scroll-cue-shift, 0px)); }
+}
+
 .register-game-glare::before,
 .register-game-glare::after {
   content: '';

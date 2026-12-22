@@ -19,19 +19,16 @@ export async function claimPendingInvite() {
   let pending = null;
   try { pending = JSON.parse(localStorage.getItem(pendingKey) || 'null'); } catch { /* ignore invalid device state */ }
   const code = pending?.until > Date.now() ? pending.code : '';
-  let isAdmin = false;
-  if (code && !/^[a-f0-9]{16}$/i.test(code)) {
-    const { data, error } = await supabase.rpc('claim_admin_invite', { invite_code: code });
-    if (error) throw new Error('Could not check the invite code.');
-    isAdmin = Boolean(data);
-  }
-  const referral = locked || (/^[a-f0-9]{16}$/i.test(code) ? code.toLowerCase() : '');
-  if (!referral) { localStorage.removeItem(pendingKey); return isAdmin ? 'admin' : code ? 'invalid' : 'none'; }
-  const { data, error } = await supabase.rpc('claim_member_referral', { invite_code: referral });
-  if (error) throw new Error('Could not record the referral.');
-  if (data && !locked) localStorage.setItem(refKey, referral);
+  const isReferralCode = /^[a-f0-9]{16}$/i.test(code);
+  const referral = locked || (isReferralCode ? code.toLowerCase() : '');
+  const { data, error } = await supabase.rpc('claim_registration_invite', {
+    admin_code: code && !isReferralCode ? code : null,
+    referral_code: referral || null,
+  });
+  if (error) throw new Error('Could not check the invite code. Please retry.');
+  if (data === 'referral' && referral && !locked) localStorage.setItem(refKey, referral);
   localStorage.removeItem(pendingKey);
-  return isAdmin ? 'admin' : data ? 'referral' : code && !locked ? 'invalid' : 'none';
+  return data;
 }
 
 export function referralUrl(code) {

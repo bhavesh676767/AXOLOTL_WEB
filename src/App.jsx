@@ -87,7 +87,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (authReady && ['#projects', '#assembly', '#submission', '#setup'].includes(route) && !user) navigateTo('#sign-in');
+    if (authReady && ['#projects', '#assembly', '#submission', '#setup', '#admin'].includes(route) && !user) navigateTo('#sign-in');
   }, [authReady, route, user]);
 
   const backHome = () => { window.location.hash = ''; };
@@ -101,8 +101,11 @@ function App() {
     }
     return result;
   };
-  const accountRoute = ['#projects', '#assembly', '#submission', '#setup', '#sign-in', '#register'].includes(route);
+  const accountRoute = ['#projects', '#assembly', '#submission', '#setup', '#admin', '#sign-in', '#register'].includes(route);
   const completedProfile = Boolean(member?.profile && member?.privateDetails);
+  useEffect(() => {
+    if (profileReady && route === '#admin' && completedProfile && !member.profile.is_admin) navigateTo('#projects');
+  }, [profileReady, route, completedProfile, member?.profile?.is_admin]);
   const accountPage = !profileReady ? <main className="min-h-screen bg-[#f9f7eb]" />
     : profileError ? <main className="grid min-h-screen place-items-center bg-[#f9f7eb] p-6"><div className="rounded-2xl bg-white p-8 text-center"><p className="font-semibold">{profileError}</p><button type="button" onClick={() => setProfileAttempt((value) => value + 1)} className="mt-4 rounded-xl bg-[#0b6a6d] px-5 py-3 font-bold text-white">Retry</button></div></main>
     : !completedProfile || route === '#setup' ? <ProfileSetupPage key={user?.id + (route === '#setup' ? '-edit' : '-new')} user={user} profile={member?.profile} privateDetails={member?.privateDetails} onSaved={setMember} />

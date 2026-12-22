@@ -37,7 +37,7 @@
 
 @layer base {
   html {
-    font-family: system-ui, sans-serif;
+    font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
     scroll-behavior: smooth;
     scrollbar-gutter: stable;
   }

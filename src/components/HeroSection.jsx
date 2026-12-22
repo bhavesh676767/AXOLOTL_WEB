@@ -148,7 +148,7 @@ export const HeroSection = ({ user, onSignOut }) => {
           onClick={toggleMenu}
           aria-expanded={isMenuOpen}
           aria-label="Toggle navigation sheet"
-          className="absolute -top-16 right-2 pointer-events-auto select-none focus:outline-none cursor-pointer group z-50 sm:-top-10 sm:right-6"
+          className="absolute -top-16 -right-8 pointer-events-auto select-none focus:outline-none cursor-pointer group z-50 sm:-top-10 sm:right-6"
         >
           <img
             src="/assets/lifebuoy.png?v=3"
@@ -245,7 +245,7 @@ export const HeroSection = ({ user, onSignOut }) => {
           Build the Unbuildable
         </p>
 
-        <div className="mt-3 pointer-events-auto sm:mt-4">
+        <div className="mt-8 pointer-events-auto sm:mt-4">
           {user ? (
             <div className="group relative inline-block">
               <div className={`absolute bottom-full left-1/2 z-20 flex -translate-x-1/2 gap-2 rounded-2xl border border-white/25 bg-[#fffdf7] p-2 shadow-2xl transition-all duration-200 ${isMemberMenuOpen ? 'translate-y-0 opacity-100' : 'pointer-events-none translate-y-2 opacity-0'} group-hover:pointer-events-auto group-hover:translate-y-0 group-hover:opacity-100 group-focus-within:pointer-events-auto group-focus-within:translate-y-0 group-focus-within:opacity-100`}>
@@ -253,13 +253,13 @@ export const HeroSection = ({ user, onSignOut }) => {
                 <button type="button" onClick={leaveAccount} aria-label="Log out" title="Log out" className="rounded-xl bg-[#f1eeee] p-3 text-[#493c3c] transition hover:bg-[#e8d8d8]"><LogOut className="h-5 w-5" /></button>
               </div>
               <button type="button" aria-label="Account options" aria-expanded={isMemberMenuOpen} onClick={() => setIsMemberMenuOpen((open) => !open)} className="relative inline-block cursor-pointer rounded-lg focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-white">
-                <img src="/assets/reguster_button.svg" alt="" className="h-auto w-[clamp(10rem,22vw,18rem)] select-none grayscale opacity-60" />
+                <img src="/assets/reguster_button.svg" alt="" className="h-auto w-[clamp(13rem,65vw,16rem)] select-none grayscale opacity-60 sm:w-[clamp(10rem,22vw,18rem)]" />
               </button>
               {memberMenuError && <p role="alert" className="absolute left-1/2 top-full mt-2 w-max max-w-[18rem] -translate-x-1/2 rounded-lg bg-white px-3 py-2 text-xs font-semibold text-red-700">{memberMenuError}</p>}
             </div>
           ) : (
             <button type="button" aria-label="Register" onClick={() => navigateTo('#register')} className="register-game-glare group relative inline-block cursor-pointer transition-transform duration-200 hover:scale-105 active:scale-95">
-              <img src="/assets/reguster_button.svg" alt="Register" className="h-auto w-[clamp(10rem,22vw,18rem)] select-none" />
+              <img src="/assets/reguster_button.svg" alt="Register" className="h-auto w-[clamp(13rem,65vw,16rem)] select-none sm:w-[clamp(10rem,22vw,18rem)]" />
             </button>
           )}
         </div>

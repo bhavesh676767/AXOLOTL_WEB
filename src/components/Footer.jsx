@@ -72,7 +72,7 @@ const Footer = () => {
             <button
               type="button"
               onClick={() => navigateTo('#register')}
-              className="px-7 py-3 rounded-full bg-[#07090e] text-[#F9F7EB] font-space font-semibold text-xs sm:text-sm tracking-wide hover:bg-[#C6E63C] hover:text-[#07090e] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer shadow-md select-none inline-flex items-center gap-2"
+              className="register-pill-glare px-7 py-3 rounded-full bg-[#07090e] text-[#F9F7EB] font-space font-semibold text-xs sm:text-sm tracking-wide hover:bg-[#C6E63C] hover:text-[#07090e] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer shadow-md select-none inline-flex items-center gap-2"
             >
               Register for AXOLOTL +
             </button>

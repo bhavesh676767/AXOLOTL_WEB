@@ -396,6 +396,25 @@
   to { background-position: -60% 0; }
 }
 
+.register-pill-glare {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+}
+
+.register-pill-glare::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  background: linear-gradient(105deg, transparent 29%, rgb(255 255 255 / .06) 39%, rgb(255 255 255 / .35) 46%, rgb(255 255 255 / .55) 49%, rgb(255 255 255 / .17) 52%, transparent 62%);
+  background-position: 160% 0;
+  background-repeat: no-repeat;
+  background-size: 260% 100%;
+  animation: register-game-glare 5.6s linear infinite;
+}
+
 /* ── Site preloader ── */
 .site-preloader {
   position: fixed;
@@ -477,7 +496,8 @@
 @media (prefers-reduced-motion: reduce) {
   .animate-wave-front,
   .animate-wave-back,
-  .register-game-glare::after {
+  .register-game-glare::after,
+  .register-pill-glare::after {
     animation: none !important;
   }
   .site-preloader { transition-duration: .15s; }

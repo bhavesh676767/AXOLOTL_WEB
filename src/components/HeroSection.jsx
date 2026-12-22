@@ -148,7 +148,7 @@ export const HeroSection = ({ user, onSignOut }) => {
           onClick={toggleMenu}
           aria-expanded={isMenuOpen}
           aria-label="Toggle navigation sheet"
-          className="absolute -top-16 -right-8 pointer-events-auto select-none focus:outline-none cursor-pointer group z-50 sm:-top-10 sm:right-6"
+          className="absolute -top-12 -right-5 pointer-events-auto select-none focus:outline-none cursor-pointer group z-50 sm:-top-10 sm:right-6"
         >
           <img
             src="/assets/lifebuoy.png?v=3"

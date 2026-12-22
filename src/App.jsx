@@ -2,6 +2,7 @@ import React, { useCallback, useState, useEffect } from 'react';
 import SitePreloader from './components/SitePreloader';
 import HeroSection from './components/HeroSection';
 import SecondSection from './components/SecondSection';
+import VenueSection from './components/VenueSection';
 import HowToWinSection from './components/HowToWinSection';
 import LootSection from './components/LootSection';
 import SponsorsSection from './components/SponsorsSection';
@@ -117,7 +118,7 @@ function App() {
     : route === '#sign-in' && !user ? <AccountPage onBack={backHome} onAuthenticated={openProjects} user={user} />
     : route === '#forgot-password' ? <AccountPage mode="forgot" onBack={backHome} onAuthenticated={openProjects} user={user} />
     : route === '#reset-password' ? <AccountPage mode="reset" onBack={backHome} onAuthenticated={openProjects} user={user} />
-    : <main className="w-full min-h-screen bg-black"><HeroSection user={user} onSignOut={handleSignOut} /><SecondSection /><HowToWinSection /><LootSection /><SponsorsSection /><FaqSection /><Footer /></main>;
+    : <main className="w-full min-h-screen bg-black"><HeroSection user={user} onSignOut={handleSignOut} /><SecondSection /><VenueSection /><HowToWinSection /><LootSection /><SponsorsSection /><FaqSection /><Footer /></main>;
 
   return <>{page}<div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-[100] bg-[#07090e] transition-all duration-300 ${transitioning ? 'scale-100 opacity-80' : 'scale-110 opacity-0'}`} />{isLoading && <SitePreloader onComplete={completeLoading} minimumDuration={route === '' ? 1050 : 700} />}</>;
 }

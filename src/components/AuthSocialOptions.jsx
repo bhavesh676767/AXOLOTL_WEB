@@ -21,8 +21,8 @@ export default function AuthSocialOptions({ disabled = false }) {
   };
 
   return (
-    <div className="mt-4">
-      <div className="flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[.14em] text-[#171a1d]/38">
+    <div className="auth-social mt-4">
+      <div className="auth-social-divider flex items-center gap-3 text-[10px] font-semibold uppercase tracking-[.14em] text-[#171a1d]/38">
         <span className="h-px flex-1 bg-[#171a1d]/10" />
         Or continue with
         <span className="h-px flex-1 bg-[#171a1d]/10" />
@@ -34,7 +34,7 @@ export default function AuthSocialOptions({ disabled = false }) {
             type="button"
             disabled={disabled || Boolean(pending)}
             onClick={() => start(provider.id)}
-            className="inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#171a1d]/12 bg-white px-3 text-xs font-bold text-[#171a1d] transition hover:border-[#0b807b]/45 hover:bg-[#eff7f4] hover:text-[#0b807b] disabled:cursor-not-allowed disabled:opacity-50"
+            className="auth-social-button inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-[#171a1d]/12 bg-white px-3 text-xs font-bold text-[#171a1d] transition hover:border-[#0b807b]/45 hover:bg-[#eff7f4] hover:text-[#0b807b] disabled:cursor-not-allowed disabled:opacity-50"
           >
             <img src={provider.icon} alt="" width="18" height="18" className="shrink-0 object-contain" />
             {pending === provider.id ? 'Opening…' : provider.label}

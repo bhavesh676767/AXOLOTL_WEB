@@ -1,7 +1,7 @@
 import { useEffect, useRef } from 'react';
 import { ArrowLeft } from 'lucide-react';
 
-export default function AuthLayout({ register = false, profileEdit = false, onBack, children }) {
+export default function AuthLayout({ register = false, profileEdit = false, redesign = null, onBack, children }) {
   const videoRef = useRef(null);
   const backdropRef = useRef(null);
   const media = profileEdit ? '/assets/profile-edit-panel' : register ? '/assets/register-panel' : '/assets/sign-in-panel';
@@ -55,7 +55,7 @@ export default function AuthLayout({ register = false, profileEdit = false, onBa
   }, [media]);
 
   return (
-    <main className={`relative grid min-h-screen place-items-center overflow-hidden bg-[#d6e1dc] p-4 ${profileEdit ? 'profile-edit-page' : ''}`}>
+    <main className={`relative grid min-h-screen place-items-center overflow-hidden bg-[#d6e1dc] p-4 ${profileEdit ? 'profile-edit-page' : ''} ${redesign ? `auth-redesign-page auth-${redesign}-page` : ''}`}>
       <canvas
         ref={backdropRef}
         aria-hidden="true"

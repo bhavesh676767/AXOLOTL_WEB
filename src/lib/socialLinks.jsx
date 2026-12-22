@@ -1,4 +1,4 @@
-import { Globe2 } from 'lucide-react';
+import { ArrowUpRight, Globe2 } from 'lucide-react';
 import { FaLinkedin, FaXTwitter } from 'react-icons/fa6';
 import {
   SiBluesky, SiDiscord, SiFacebook, SiGithub, SiInstagram,
@@ -46,11 +46,11 @@ export function socialLinkInfo(value) {
     || { label: hostname, icon: Globe2, color: '#0b6a6d' };
 }
 
-export function SocialLink({ url, compact = false }) {
+export function SocialLink({ url, compact = false, bare = false }) {
   let safeUrl;
   try { safeUrl = normalizeSocialUrl(url); }
   catch { return null; }
   const info = socialLinkInfo(safeUrl);
   const Icon = info.icon;
-  return <a href={safeUrl} target="_blank" rel="noopener noreferrer" title={info.label} aria-label={`Open ${info.label}`} className={`inline-flex items-center justify-center gap-2 rounded-xl border border-[#dfe8e3] bg-white font-bold text-[#34423d] transition hover:border-[#a9c9bd] hover:bg-[#f5faf6] ${compact ? 'h-9 w-9' : 'min-h-10 px-3 text-xs'}`}><Icon aria-hidden="true" className="h-4 w-4 shrink-0" style={{ color: info.color }} />{!compact && <span className="max-w-[12rem] truncate">{info.label}</span>}</a>;
+  return <a href={safeUrl} target="_blank" rel="noopener noreferrer" title={info.label} aria-label={`Open ${info.label}`} className={bare ? 'group/link inline-flex items-center gap-2 text-base font-normal text-[#171717] transition-colors duration-150 hover:text-[var(--brand)]' : `inline-flex items-center justify-center gap-2 rounded-xl border border-[#dfe8e3] bg-white font-bold text-[#34423d] transition hover:border-[#a9c9bd] hover:bg-[#f5faf6] ${compact ? 'h-9 w-9' : 'min-h-10 px-3 text-xs'}`} style={bare ? { '--brand': info.color } : undefined}><Icon aria-hidden="true" className={bare ? 'h-6 w-6 shrink-0' : 'h-4 w-4 shrink-0'} style={bare ? undefined : { color: info.color }} />{!compact && <span className="max-w-[12rem] truncate">{info.label}</span>}{bare && !compact && <ArrowUpRight className="h-4 w-4" />}</a>;
 }

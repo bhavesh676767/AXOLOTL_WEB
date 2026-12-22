@@ -15,8 +15,10 @@ import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { signOut } from './lib/auth';
 import { loadMyProfile } from './lib/profile';
 import { navigateTo } from './utils/navigation';
+import { captureReferralLink } from './lib/referrals';
 
 function App() {
+  useEffect(() => { captureReferralLink(); }, []);
   const [route, setRoute] = useState(window.location.hash);
   const [transitioning, setTransitioning] = useState(false);
   const [isLoading, setIsLoading] = useState(true);

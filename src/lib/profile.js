@@ -17,12 +17,13 @@ export function avatarUrl(path) {
 }
 
 export async function loadMyProfile(userId) {
-  const [publicResult, privateResult] = await Promise.all([
-    supabase.from('member_profiles').select('id,full_name,bio,skill_level,avatar_path,social_links,profile_color,created_at').eq('id', userId).maybeSingle(),
-    supabase.from('member_private').select('age,phone,dashboard_intro_seen').eq('user_id', userId).maybeSingle(),
+  const [publicResult, privateResult, adminResult] = await Promise.all([
+    supabase.from('member_profiles').select('id,full_name,bio,skill_level,avatar_path,social_links,profile_color,referral_code,created_at').eq('id', userId).maybeSingle(),
+    supabase.from('member_private').select('age,phone,dashboard_intro_seen,show_contact_preview').eq('user_id', userId).maybeSingle(),
+    supabase.from('member_admins').select('user_id').eq('user_id', userId).maybeSingle(),
   ]);
-  if (publicResult.error || privateResult.error) throw new Error('Could not load your profile. Please retry.');
-  return { profile: publicResult.data, privateDetails: privateResult.data };
+  if (publicResult.error || privateResult.error || adminResult.error) throw new Error('Could not load your profile. Please retry.');
+  return { profile: publicResult.data ? { ...publicResult.data, is_admin: Boolean(adminResult.data) } : null, privateDetails: privateResult.data };
 }
 
 export async function markDashboardIntroSeen(userId) {
@@ -35,10 +36,7 @@ export async function loadAssembly() {
   const members = [];
   const pageSize = 200;
   for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase.from('member_profiles')
-      .select('id,full_name,bio,skill_level,avatar_path,social_links,profile_color,created_at')
-      .order('created_at', { ascending: false }).order('id', { ascending: false })
-      .range(offset, offset + pageSize - 1);
+    const { data, error } = await supabase.rpc('assembly_directory', { page_offset: offset, page_size: pageSize });
     if (error) throw new Error('Could not load the Assembly. Please retry.');
     members.push(...data);
     if (data.length < pageSize) return members;
@@ -86,7 +84,7 @@ export async function saveMemberProfile(userId, values, previousAvatarPath) {
     avatarPath = uploadedPath;
   }
 
-  const { error: privateError } = await supabase.from('member_private').upsert({ user_id: userId, age, phone, dashboard_intro_seen: Boolean(values.dashboardIntroSeen), updated_at: new Date().toISOString() });
+  const { error: privateError } = await supabase.from('member_private').upsert({ user_id: userId, age, phone, dashboard_intro_seen: Boolean(values.dashboardIntroSeen), show_contact_preview: Boolean(values.showContactPreview), updated_at: new Date().toISOString() });
   const { error: profileError } = privateError ? { error: privateError } : await supabase.from('member_profiles').upsert({
     id: userId, full_name: fullName, bio, skill_level: values.skillLevel,
     avatar_path: avatarPath, social_links: socialLinks, profile_color: profileColor.toLowerCase(), updated_at: new Date().toISOString(),

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { Maximize2, Minimize2, Send } from 'lucide-react';
+import { Maximize2, Minimize2, Send, UsersRound } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 const COOLDOWN_MS = 4000;
@@ -17,7 +17,7 @@ function mergeMessages(current, incoming) {
   return [...byId.values()].sort((a, b) => a.id - b.id).slice(-60);
 }
 
-export default function AssemblyChat({ user, members }) {
+export default function AssemblyChat({ user, members, activeBuilders = 1 }) {
   const [messages, setMessages] = useState([]);
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
@@ -96,7 +96,7 @@ export default function AssemblyChat({ user, members }) {
   };
 
   return <>{expanded && <button type="button" aria-label="Close expanded chat" onClick={closeChat} className={`fixed inset-0 z-[70] bg-[#0a1112]/65 backdrop-blur-[3px] ${closing ? 'chat-backdrop-out' : 'chat-backdrop-in'}`} />}<section role={expanded ? 'dialog' : undefined} aria-modal={expanded ? 'true' : undefined} className={`flex min-h-[400px] flex-col overflow-hidden border border-[#e4e5de] bg-white shadow-[0_12px_36px_rgba(33,46,38,.04)] ${expanded ? `fixed inset-0 z-[71] rounded-none sm:inset-5 sm:rounded-[1.5rem] xl:inset-x-[12vw] xl:inset-y-[6vh] ${closing ? 'chat-panel-out' : 'chat-panel-in'}` : 'rounded-[1.5rem]'}`} aria-label="Assembly public chat">
-    <div className="flex items-center justify-between border-b border-[#e9ebe5] px-5 py-4"><h2 className="text-base font-extrabold">Assembly chat</h2><div className="flex items-center gap-2"><span className="rounded-full bg-[#e9f4e8] px-2.5 py-1 text-[10px] font-bold uppercase tracking-[.12em] text-[#347b5a]">Live</span><button type="button" onClick={() => expanded ? closeChat() : setExpanded(true)} aria-label={expanded ? 'Collapse chat' : 'Expand chat'} aria-expanded={expanded} className="flex h-9 w-9 items-center justify-center rounded-lg text-[#5c6b63] transition hover:bg-[#eef4ef] hover:text-[#0b6a6d]">{expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button></div></div>
+    <div className="flex items-center justify-between border-b border-[#e9ebe5] px-5 py-4"><h2 className="text-base font-extrabold">Assembly chat</h2><div className="flex items-center gap-2"><span title={`${activeBuilders} active on the dashboard`} aria-label={`${activeBuilders} active on the dashboard`} className="inline-flex items-center gap-1.5 rounded-full bg-[#e9f4e8] px-2.5 py-1 text-[11px] font-bold text-[#347b5a]"><UsersRound className="h-3.5 w-3.5" />{activeBuilders}</span><button type="button" onClick={() => expanded ? closeChat() : setExpanded(true)} aria-label={expanded ? 'Collapse chat' : 'Expand chat'} aria-expanded={expanded} className="flex h-9 w-9 items-center justify-center rounded-lg text-[#5c6b63] transition hover:bg-[#eef4ef] hover:text-[#0b6a6d]">{expanded ? <Minimize2 className="h-4 w-4" /> : <Maximize2 className="h-4 w-4" />}</button></div></div>
     <div ref={scrollRef} onScroll={(event) => { const target = event.currentTarget; keepBottomRef.current = target.scrollHeight - target.scrollTop - target.clientHeight < 60; }} className="min-h-0 flex-1 space-y-4 overflow-y-auto px-4 py-5 sm:px-5" style={{ maxHeight: expanded ? 'none' : 'min(55vh, 560px)' }}>
       {loading && <p className="text-center text-xs text-[#77847e]">Loading chat…</p>}
       {!loading && !messages.length && <p className="pt-14 text-center text-sm text-[#77847e]">Say hello to the Assembly.</p>}

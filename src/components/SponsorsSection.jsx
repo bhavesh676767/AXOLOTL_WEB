@@ -38,7 +38,7 @@ const SponsorsSection = () => {
         </div>
 
         {/* ── 4 Minimal Slots with Mario Mystery Block ── */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-5 sm:gap-6">
+        <div className="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-6">
           {SPONSOR_SLOTS.map((slot) => (
             <div
               key={slot.id}
@@ -46,10 +46,10 @@ const SponsorsSection = () => {
                 relative
                 bg-[#ECE8DB]
                 border border-[#07090e]/[0.08]
-                rounded-[2rem] sm:rounded-[2.25rem]
-                p-8 sm:p-10
+                rounded-[1.25rem] sm:rounded-[2.25rem]
+                p-3 sm:p-10
                 flex flex-col items-center text-center justify-center
-                min-h-[280px] sm:min-h-[310px]
+                min-h-[190px] sm:min-h-[310px]
               "
             >
               {/* Center: Mario Mystery Question Box */}
@@ -64,7 +64,7 @@ const SponsorsSection = () => {
               </div>
 
               {/* Title */}
-              <h3 className="font-malevice font-black text-2xl sm:text-[1.75rem] text-[#07090e] tracking-tight uppercase leading-tight">
+              <h3 className="font-malevice font-black text-sm sm:text-[1.75rem] text-[#07090e] tracking-tight uppercase leading-tight">
                 {slot.title}
               </h3>
             </div>

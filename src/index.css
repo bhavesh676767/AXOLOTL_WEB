@@ -365,19 +365,26 @@
   will-change: transform;
 }
 
-/* ── Register button game sheen ── */
+/* ── Register button metallic sheen, clipped to the lettering ── */
+.register-game-glare::before,
 .register-game-glare::after {
   content: '';
   position: absolute;
   inset: 0;
   pointer-events: none;
-  background: linear-gradient(108deg, transparent 36%, rgb(20 37 53 / 0) 42%, rgb(34 68 86 / .48) 47%, rgb(255 255 255 / .96) 50%, rgb(69 103 120 / .42) 53%, rgb(20 37 53 / 0) 59%, transparent 64%);
-  background-position: 160% 0;
-  background-repeat: no-repeat;
-  background-size: 260% 100%;
   -webkit-mask: url('/assets/reguster_button.svg') center / contain no-repeat;
   mask: url('/assets/reguster_button.svg') center / contain no-repeat;
-  filter: drop-shadow(0 0 3px rgb(18 42 61 / .28));
+}
+
+.register-game-glare::before {
+  background: linear-gradient(180deg, rgb(255 255 255 / .15) 0%, rgb(26 69 81 / .28) 34%, rgb(255 255 255 / .48) 49%, rgb(20 60 75 / .22) 65%, transparent 90%);
+}
+
+.register-game-glare::after {
+  background: linear-gradient(108deg, transparent 20%, rgb(24 55 68 / .48) 34%, rgb(255 255 255 / .98) 37%, rgb(30 69 83 / .62) 40%, transparent 46%, transparent 54%, rgb(29 62 77 / .5) 58%, rgb(255 255 255 / .94) 61%, rgb(35 75 90 / .56) 64%, transparent 70%);
+  background-position: 160% 0;
+  background-repeat: no-repeat;
+  background-size: 280% 100%;
   will-change: background-position;
   animation: register-game-glare 4.8s linear infinite;
 }

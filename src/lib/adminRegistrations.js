@@ -21,6 +21,19 @@ export async function loadAdminRegistrations() {
   }
 }
 
+export async function loadAdminModeration() {
+  const { data, error } = await supabase.rpc('admin_moderation_status');
+  if (error) throw new Error('Moderation status could not load. Please retry.');
+  return Object.fromEntries((data || []).map((row) => [row.user_id, row]));
+}
+
+export async function moderateMember({ targetId, action, reason, hours, fields }) {
+  const { data, error } = await supabase.functions.invoke('admin-moderation', {
+    body: { targetId, action, reason, ...(hours ? { hours } : {}), ...(fields ? { fields } : {}) },
+  });
+  if (error || !data?.ok) throw new Error(data?.error || 'Could not save that change. Please retry.');
+}
+
 function valueOf(row, key) {
   const value = row[key];
   return Array.isArray(value) ? value.join(' | ') : value == null ? '' : String(value);

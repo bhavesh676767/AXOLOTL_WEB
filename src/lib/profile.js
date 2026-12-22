@@ -17,12 +17,14 @@ export function avatarUrl(path) {
 }
 
 export async function loadMyProfile(userId) {
-  const [publicResult, privateResult, adminResult] = await Promise.all([
+  const [publicResult, privateResult, adminResult, accessResult] = await Promise.all([
     supabase.from('member_profiles').select('id,full_name,bio,skill_level,avatar_path,social_links,profile_color,referral_code,created_at').eq('id', userId).maybeSingle(),
     supabase.from('member_private').select('age,phone,dashboard_intro_seen,show_contact_preview').eq('user_id', userId).maybeSingle(),
     supabase.from('member_admins').select('user_id').eq('user_id', userId).maybeSingle(),
+    supabase.rpc('my_access_status'),
   ]);
-  if (publicResult.error || privateResult.error || adminResult.error) throw new Error('Could not load your profile. Please retry.');
+  if (accessResult.data?.[0]?.banned) throw new Error('This account is banned. Contact the AXOLOTL team if you think this is a mistake.');
+  if (publicResult.error || privateResult.error || adminResult.error || accessResult.error) throw new Error('Could not load your profile. Please retry.');
   return { profile: publicResult.data ? { ...publicResult.data, is_admin: Boolean(adminResult.data) } : null, privateDetails: privateResult.data };
 }
 

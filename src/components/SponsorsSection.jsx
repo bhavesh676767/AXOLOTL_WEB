@@ -12,7 +12,7 @@ const SponsorsSection = () => {
   return (
     <section
       id="sponsors"
-      className="relative w-full overflow-hidden select-none"
+      className="landing-content-section relative w-full overflow-hidden select-none"
       style={{ backgroundColor: '#F9F7EB' }}
     >
       <div className="max-w-7xl mx-auto px-6 sm:px-10 pt-24 sm:pt-32 pb-24 sm:pb-32">
@@ -20,19 +20,19 @@ const SponsorsSection = () => {
         {/* ── Header ── */}
         <div className="max-w-3xl mb-12 sm:mb-16">
           {/* Sub-badge pill */}
-          <div className="inline-flex items-center w-fit px-4 py-1.5 rounded-full bg-[#07090e] border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_8px_-2px_rgba(7,9,14,0.15)] mb-6 select-none">
-            <span className="font-space font-medium text-xs sm:text-sm tracking-wide text-[#F9F7EB]">
+          <div className="landing-section-eyebrow mb-6">
+            <span>
               Powered by our education &amp; up-skilling partners
             </span>
           </div>
 
           {/* Main Title */}
-          <h2 className="font-malevice font-black text-[clamp(2.8rem,7vw,5.5rem)] leading-[0.94] tracking-tight text-[#07090e]">
+          <h2 className="landing-section-title !mt-0 text-[#07090e]">
             Backed By Builders.
           </h2>
 
           {/* Description */}
-          <p className="mt-5 text-[#07090e]/60 text-base sm:text-lg leading-relaxed font-light">
+          <p className="landing-section-copy text-[#07090e]/60">
             Connect directly with top-tier engineering bootcamps, global study-abroad tracks, and advanced tech mentors looking to fuel your journey to the stratosphere.
           </p>
         </div>
@@ -64,7 +64,7 @@ const SponsorsSection = () => {
               </div>
 
               {/* Title */}
-              <h3 className="font-malevice font-black text-sm sm:text-[1.75rem] text-[#07090e] tracking-tight uppercase leading-tight">
+              <h3 className="landing-card-title text-[#07090e] uppercase">
                 {slot.title}
               </h3>
             </div>

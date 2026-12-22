@@ -108,7 +108,7 @@ const LootSection = () => {
   return (
     <section
       id="loot"
-      className="relative w-full overflow-hidden select-none"
+      className="landing-content-section relative w-full overflow-hidden select-none"
       style={{ backgroundColor: '#07090e' }}
     >
       {/* Dither dissolve on top edge of Loot section (from white/cream to black) */}
@@ -129,10 +129,10 @@ const LootSection = () => {
 
         {/* ── Heading ── */}
         <div className="mb-12 sm:mb-16">
-          <h2 className="font-malevice font-black text-[clamp(3.6rem,10vw,9rem)] leading-[0.88] tracking-tight text-[#F9F7EB]">
+          <h2 className="landing-section-title !mt-0 text-[#F9F7EB]">
             THE LOOT<br />DROP
           </h2>
-          <p className="mt-5 text-[#F9F7EB]/50 text-sm sm:text-base leading-relaxed max-w-xl font-light">
+          <p className="landing-section-copy max-w-xl text-[#F9F7EB]/60">
             No boring corporate checks. Real gear to fuel your setup — clicky keyboards, high-performance tech, and legendary survival loot.
           </p>
         </div>

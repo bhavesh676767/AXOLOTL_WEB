@@ -87,13 +87,13 @@ function GameJamShowcase() {
 
 export default function SecondSection() {
   return (
-    <section id="tracks" className="bg-[#F9F7EB] py-24 sm:py-32">
+    <section id="tracks" className="landing-content-section bg-[#F9F7EB] py-24 sm:py-32">
       <div className="mx-auto grid max-w-7xl items-center gap-12 px-6 sm:px-10 lg:grid-cols-[.9fr_1.1fr] lg:gap-20">
         <div>
-          <span className="inline-flex rounded-full bg-[#07090e] px-4 py-1.5 text-xs font-medium tracking-wide text-[#F9F7EB]">one focused track</span>
-          <h2 className="mt-7 font-malevice text-[clamp(3.2rem,7vw,6rem)] font-black leading-[.88] text-[#07090e]">GAME<br />JAM.</h2>
-          <p className="mt-6 max-w-md text-base leading-relaxed text-[#07090e]/65 sm:text-lg">Make something playable, surprising, and unmistakably yours. Bring the mechanics, world, art, audio, or whatever makes your game unforgettable.</p>
-          <button type="button" onClick={() => navigateTo('#register')} className="register-pill-glare mt-8 inline-flex min-h-[3.25rem] items-center justify-center rounded-full bg-[#07090e] px-7 py-3 text-center text-sm font-bold leading-none text-[#F9F7EB] transition hover:scale-105 hover:bg-[#C6E63C] hover:text-[#07090e]">Register for Game Jam +</button>
+          <span className="landing-section-eyebrow">one focused track</span>
+          <h2 className="landing-section-title text-[#07090e]">GAME<br />JAM.</h2>
+          <p className="landing-section-copy max-w-md text-[#07090e]/65">Make something playable, surprising, and unmistakably yours. Bring the mechanics, world, art, audio, or whatever makes your game unforgettable.</p>
+          <button type="button" onClick={() => navigateTo('#register')} className="landing-section-button register-pill-glare hover:bg-[#C6E63C] hover:text-[#07090e]">Register for Game Jam +</button>
         </div>
 
         <GameJamShowcase />

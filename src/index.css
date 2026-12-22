@@ -997,3 +997,194 @@
 @media (min-width: 900px) and (max-width: 1199px) {
   .dashboard-middle-grid { grid-template-columns: minmax(0, 1.03fr) minmax(0, .97fr); }
 }
+
+/* Landing content shares the venue's display, capsule, and CTA scale. */
+.landing-content-section {
+  --landing-capsule-height: 43px;
+  --landing-capsule-size: clamp(13px, 1.05vw, 19px);
+  --landing-title-size: clamp(54px, 6.3vw, 115px);
+  --landing-copy-size: clamp(17px, 1.25vw, 23px);
+  --landing-button-height: 66px;
+  --landing-button-size: clamp(15px, 1.1vw, 20px);
+}
+.landing-section-eyebrow {
+  display: inline-flex;
+  width: fit-content;
+  min-height: var(--landing-capsule-height);
+  align-items: center;
+  padding: 6px 19px;
+  border-radius: 999px;
+  background: #07090e;
+  color: #f9f7eb;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  font-size: var(--landing-capsule-size);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.landing-section-title {
+  margin: 27px 0 0;
+  font-family: 'Malevice Inkbleed', sans-serif;
+  font-size: var(--landing-title-size);
+  font-weight: 900;
+  line-height: 1;
+}
+.landing-card-title {
+  font-family: 'Malevice Inkbleed', sans-serif;
+  font-size: clamp(25px, 2.25vw, 41px);
+  font-weight: 900;
+  line-height: 1.08;
+}
+.landing-section-copy {
+  margin-top: 13px;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  font-size: var(--landing-copy-size);
+  font-weight: 400;
+  line-height: 1.42;
+}
+.landing-section-button {
+  display: inline-flex;
+  min-height: var(--landing-button-height);
+  align-items: center;
+  justify-content: center;
+  gap: 17px;
+  margin-top: 27px;
+  padding: 12px 32px;
+  border: 2px solid #07090e;
+  border-radius: 999px;
+  background: #07090e;
+  color: #fffdf5;
+  font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
+  font-size: var(--landing-button-size);
+  font-weight: 700;
+  line-height: 1;
+  text-align: center;
+  transition: background-color .2s ease, color .2s ease, transform .2s ease;
+}
+.landing-section-button:hover { transform: translateY(-2px); }
+.landing-section-button:focus-visible { outline: 2px solid #07090e; outline-offset: 4px; }
+
+/* Venue follows the editorial two-photo composition on the landing page. */
+.venue-section {
+  display: flex;
+  min-height: 100svh;
+  align-items: center;
+  padding: 70px 0 0;
+  background: #f9f7eb;
+  color: #07090e;
+}
+.venue-container {
+  display: grid;
+  width: min(85%, 1530px);
+  margin: 0 auto;
+  grid-template-columns: minmax(0, 1.45fr) minmax(0, 1fr);
+  align-items: center;
+  gap: clamp(30px, 3.1vw, 56px);
+}
+.venue-photos {
+  display: grid;
+  min-width: 0;
+  grid-template-columns: minmax(0, 1.85fr) minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+}
+.venue-photo {
+  overflow: hidden;
+  border: 3px solid #07090e;
+  border-radius: 46px;
+  background: #ddd8cc;
+}
+.venue-photo-main { height: clamp(285px, 23.3vw, 420px); }
+.venue-photo-secondary { height: clamp(300px, 24.4vw, 440px); }
+.venue-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.venue-copy { min-width: 0; transform: translateY(16px); }
+.venue-eyebrow {
+  display: inline-flex;
+  align-items: center;
+  min-height: 43px;
+  padding: 6px 19px;
+  border-radius: 999px;
+  background: #07090e;
+  color: #f9f7eb;
+  font-size: clamp(13px, 1.05vw, 19px);
+  font-weight: 700;
+  line-height: 1.1;
+}
+.venue-title {
+  margin: 27px 0 0;
+  font-family: 'Malevice Inkbleed', sans-serif;
+  font-size: clamp(54px, 6.3vw, 115px);
+  font-weight: 900;
+  line-height: 1;
+  white-space: nowrap;
+}
+.venue-name {
+  margin: 0;
+  font-size: clamp(28px, 2.25vw, 41px);
+  font-weight: 400;
+  line-height: 1.15;
+}
+.venue-address {
+  max-width: 620px;
+  margin-top: 13px;
+  font-size: clamp(17px, 1.25vw, 23px);
+  font-style: normal;
+  line-height: 1.42;
+  color: #626362;
+}
+.venue-map-link {
+  display: inline-flex;
+  min-height: 66px;
+  align-items: center;
+  justify-content: center;
+  gap: 17px;
+  margin-top: 27px;
+  padding: 12px 32px;
+  border: 2px solid #07090e;
+  border-radius: 999px;
+  background: #07090e;
+  color: #fffdf5;
+  font-size: clamp(15px, 1.1vw, 20px);
+  font-weight: 700;
+  line-height: 1;
+  text-decoration: none;
+  white-space: nowrap;
+  transition: background-color .2s ease, color .2s ease, transform .2s ease;
+}
+.venue-map-link:hover { background: transparent; color: #07090e; transform: translateY(-2px); }
+.venue-map-link:focus-visible { outline: 2px solid #07090e; outline-offset: 4px; }
+.venue-map-link svg { flex: none; width: 22px; height: 22px; }
+
+@media (max-width: 1100px) {
+  .venue-section { min-height: 0; padding: 105px 0; }
+  .venue-container { width: min(calc(100% - 64px), 760px); grid-template-columns: 1fr; gap: 42px; }
+  .venue-photos { grid-row: 2; }
+  .venue-copy { grid-row: 1; transform: none; }
+  .venue-title { font-size: clamp(54px, 8vw, 76px); }
+  .venue-photo-main { height: clamp(260px, 40vw, 400px); }
+  .venue-photo-secondary { height: clamp(275px, 42vw, 420px); }
+}
+@media (max-width: 600px) {
+  .landing-content-section {
+    --landing-capsule-height: 35px;
+    --landing-capsule-size: 12px;
+    --landing-title-size: clamp(41px, 10.7vw, 61px);
+    --landing-copy-size: 15px;
+    --landing-button-height: 52px;
+    --landing-button-size: 14px;
+  }
+  .landing-section-eyebrow { padding: 5px 13px; }
+  .landing-section-title { margin-top: 22px; }
+  .landing-section-button { gap: 10px; margin-top: 22px; padding: 10px 20px; }
+  .venue-section { padding: 85px 0; }
+  .venue-container { width: calc(100% - 40px); gap: 30px; }
+  .venue-photos { gap: 10px; }
+  .venue-photo { border-width: 2px; border-radius: 23px; }
+  .venue-photo-main { height: clamp(188px, 57vw, 300px); }
+  .venue-photo-secondary { height: clamp(200px, 60vw, 315px); }
+  .venue-eyebrow { min-height: 35px; padding: 5px 13px; font-size: 12px; }
+  .venue-title { margin-top: 22px; font-size: clamp(41px, 10.7vw, 61px); white-space: normal; }
+  .venue-name { margin-top: 8px; font-size: 27px; }
+  .venue-address { margin-top: 9px; font-size: 15px; }
+  .venue-map-link { min-height: 52px; gap: 10px; margin-top: 22px; padding: 10px 20px; font-size: 14px; }
+  .venue-map-link svg { width: 18px; height: 18px; }
+}

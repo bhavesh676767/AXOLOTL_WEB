@@ -10,6 +10,7 @@ const Preloader = () => (
 
 const NAV_LINKS = [
   { label: 'Tracks', href: '#tracks' },
+  { label: 'Venue', href: '#venue' },
   { label: 'How to Win', href: '#how-to-win' },
   { label: 'Loot', href: '#loot' },
   { label: 'Sponsors', href: '#sponsors' },
@@ -43,7 +44,7 @@ const Footer = () => {
   return (
     <footer
       id="footer"
-      className="relative w-full overflow-hidden select-none bg-[#F9F7EB]"
+      className="landing-content-section relative w-full overflow-hidden select-none bg-[#F9F7EB]"
     >
       {/* ── Top Border Accent ── */}
       <div className="w-full border-t border-[#07090e]/10" />
@@ -55,8 +56,8 @@ const Footer = () => {
           {/* Left Column: Brand & Tagline (5 cols) */}
           <div className="lg:col-span-5 flex flex-col items-start">
             {/* Badge pill */}
-            <div className="inline-flex items-center w-fit px-4 py-1.5 rounded-full bg-[#07090e] border border-white/10 shadow-[inset_0_1px_0_rgba(255,255,255,0.08),0_2px_8px_-2px_rgba(7,9,14,0.15)] mb-6 select-none">
-              <span className="font-space font-medium text-xs sm:text-sm tracking-wide text-[#F9F7EB]">
+            <div className="landing-section-eyebrow mb-6">
+              <span>
                 axolotl 2026 • see you in the deep
               </span>
             </div>
@@ -72,7 +73,7 @@ const Footer = () => {
             <button
               type="button"
               onClick={() => navigateTo('#register')}
-              className="register-pill-glare px-7 py-3 rounded-full bg-[#07090e] text-[#F9F7EB] font-space font-semibold text-xs sm:text-sm tracking-wide hover:bg-[#C6E63C] hover:text-[#07090e] hover:scale-105 active:scale-95 transition-all duration-200 cursor-pointer shadow-md select-none inline-flex items-center gap-2"
+              className="landing-section-button register-pill-glare hover:bg-[#C6E63C] hover:text-[#07090e]"
             >
               Register for AXOLOTL +
             </button>

@@ -79,15 +79,15 @@ const HowToWinSection = () => {
   return (
     <section
       id="how-to-win"
-      className="relative w-full overflow-hidden select-none"
+      className="landing-content-section relative w-full overflow-hidden select-none"
       style={{ backgroundColor: '#F9F7EB' }}
     >
       {/* ── Header ── */}
       <div className="max-w-7xl mx-auto px-6 sm:px-10 pt-28 sm:pt-36 pb-10">
-        <h2 className="font-malevice font-black text-[clamp(3.2rem,8.5vw,7.5rem)] leading-[0.92] tracking-tight text-[#07090e]">
+        <h2 className="landing-section-title !mt-0 text-[#07090e]">
           HOW TO WIN
         </h2>
-        <h2 className="font-malevice font-black text-[clamp(3.2rem,8.5vw,7.5rem)] leading-[0.92] tracking-tight text-[#07090e]/15 mt-1">
+        <h2 className="landing-section-title !mt-1 text-[#07090e]/15">
           THE HACKATHON
         </h2>
       </div>
@@ -214,11 +214,11 @@ const HowToWinSection = () => {
 
                   {/* Bottom: Title + Description */}
                   <div className="mt-auto">
-                    <h3 className="font-malevice font-black text-[clamp(2.6rem,5vw,3.8rem)] leading-[0.95] tracking-tight text-[#F9F7EB]">
+                    <h3 className="landing-card-title text-[#F9F7EB]">
                       {step.title}
                     </h3>
 
-                    <p className="mt-3 text-[14px] sm:text-[15px] text-[#F9F7EB]/80 leading-relaxed font-light max-w-xl">
+                    <p className="landing-section-copy mt-3 max-w-xl text-[#F9F7EB]/80">
                       {step.description}
                     </p>
                   </div>

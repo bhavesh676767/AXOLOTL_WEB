@@ -180,9 +180,9 @@ export const HeroSection = ({ user, onSignOut }) => {
         </div>
       </header>
 
-      {/* Top to Bottom Sheet Panel for 4 Bold Navlinks with Posterized Stepped Slide */}
+      {/* Top to Bottom Sheet Panel with Posterized Stepped Slide */}
       <div
-        className={`fixed inset-x-0 top-0 z-30 posterize-slide bg-[#07090e]/95 backdrop-blur-2xl border-b border-[#FDF9EC]/15 ${
+        className={`fixed inset-x-0 top-0 z-30 max-h-[100dvh] overflow-y-auto posterize-slide bg-[#07090e]/95 backdrop-blur-2xl border-b border-[#FDF9EC]/15 ${
           isMenuOpen ? 'translate-y-0 shadow-2xl pointer-events-auto' : '-translate-y-full pointer-events-none'
         }`}
       >
@@ -190,9 +190,10 @@ export const HeroSection = ({ user, onSignOut }) => {
           <nav className="flex flex-col gap-6 sm:gap-8 w-full font-malevice">
             {[
               { id: '01', title: 'Tracks', href: '#tracks' },
-              { id: '02', title: 'How to Win', href: '#how-to-win' },
-              { id: '03', title: 'Loot', href: '#loot' },
-              { id: '04', title: 'Sponsors', href: '#sponsors' },
+              { id: '02', title: 'Venue', href: '#venue' },
+              { id: '03', title: 'How to Win', href: '#how-to-win' },
+              { id: '04', title: 'Loot', href: '#loot' },
+              { id: '05', title: 'Sponsors', href: '#sponsors' },
             ].map((item) => (
               <a
                 key={item.id}

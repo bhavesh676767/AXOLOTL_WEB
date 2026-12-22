@@ -159,7 +159,7 @@ export const HeroSection = ({ user, onSignOut }) => {
           />
         </button>
 
-        <div className="absolute top-[5.25rem] right-4 pointer-events-auto sm:top-8 sm:left-1/2 sm:right-auto sm:-translate-x-1/2">
+        <div className="absolute top-[7rem] right-4 pointer-events-auto sm:top-8 sm:left-1/2 sm:right-auto sm:-translate-x-1/2 lg:top-40 lg:left-auto lg:right-8 lg:translate-x-0">
           <button
             type="button"
             onClick={() => navigateTo(user ? '#projects' : '#sign-in')}

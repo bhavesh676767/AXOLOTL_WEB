@@ -34,7 +34,7 @@ export default function RegisterPage({ onBack, onAuthenticated }) {
     const result = await registerWithPassword(form);
     setBusy(false);
     if (result.error) return setStatus({ kind: 'error', message: result.error });
-    if (result.confirmationRequired) return setStatus({ kind: 'success', message: 'Check your inbox to confirm your email, then we will bring you into the jam.' });
+    if (result.confirmationRequired) return setStatus({ kind: 'success', message: 'Your account is awaiting email confirmation. If no message arrives, contact contact@axolotl.co.in for help.' });
 
     setStatus({ kind: 'success', message: 'Your account is ready. Taking you to your projects…' });
     window.setTimeout(onAuthenticated, 500);

@@ -1,12 +1,5 @@
-import React, { useState, useEffect } from 'react';
+import React from 'react';
 import { navigateTo } from '../utils/navigation';
-
-/* ── Preloader ── */
-const Preloader = () => (
-  <section className="w-full min-h-[40vh] flex items-center justify-center bg-[#F9F7EB]">
-    <div className="w-8 h-8 border-2 border-[#07090e]/15 border-t-[#07090e] rounded-full animate-spin" />
-  </section>
-);
 
 const NAV_LINKS = [
   { label: 'Tracks', href: '#tracks' },
@@ -28,18 +21,9 @@ const SOCIAL_LINKS = [
 ];
 
 const Footer = () => {
-  const [loading, setLoading] = useState(true);
-
-  useEffect(() => {
-    const t = setTimeout(() => setLoading(false), 200);
-    return () => clearTimeout(t);
-  }, []);
-
   const scrollToTop = () => {
     window.scrollTo({ top: 0, behavior: 'smooth' });
   };
-
-  if (loading) return <Preloader />;
 
   return (
     <footer

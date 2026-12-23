@@ -23,6 +23,7 @@ export async function loadAdminRegistrations() {
 
 export async function loadAdminModeration() {
   const { data, error } = await supabase.rpc('admin_moderation_status');
+  if (error?.code === 'PGRST202') return { __unavailable: true };
   if (error) throw new Error('Moderation status could not load. Please retry.');
   return Object.fromEntries((data || []).map((row) => [row.user_id, row]));
 }

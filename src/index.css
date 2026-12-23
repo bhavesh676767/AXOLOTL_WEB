@@ -43,6 +43,10 @@
   }
 }
 
+@media (prefers-reduced-motion: reduce) {
+  html { scroll-behavior: auto; }
+}
+
 .font-chello {
   font-family: 'The Chello', cursive, serif, sans-serif;
 }

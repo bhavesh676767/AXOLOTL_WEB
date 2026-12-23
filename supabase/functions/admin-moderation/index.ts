@@ -80,16 +80,15 @@ Deno.serve(async (request) => {
       || targetId === actorId || reason.length < 3 || reason.length > 240) {
       return response(origin, 400, { error: 'Check the action and reason.' });
     }
-    const [{ data: targetAdmin, error: targetAdminError }, { data: targetProfile, error: targetProfileError }, { data: targetPrivate, error: targetPrivateError }, { data: targetModeration, error: targetModerationError }] = await Promise.all([
-      admin.from('member_admins').select('user_id').eq('user_id', targetId).maybeSingle(),
+    const [{ data: targetProfile, error: targetProfileError }, { data: targetPrivate, error: targetPrivateError }, { data: targetModeration, error: targetModerationError }] = await Promise.all([
       admin.from('member_profiles').select('id').eq('id', targetId).maybeSingle(),
       admin.from('member_private').select('user_id').eq('user_id', targetId).maybeSingle(),
       admin.from('member_moderation').select('banned_at').eq('user_id', targetId).maybeSingle(),
     ]);
-    if (targetAdminError || targetProfileError || targetPrivateError || targetModerationError) {
+    if (targetProfileError || targetPrivateError || targetModerationError) {
       return response(origin, 503, { error: 'Could not check this account.' });
     }
-    if (targetAdmin || !targetProfile || !targetPrivate) {
+    if (!targetProfile || !targetPrivate) {
       return response(origin, 403, { error: 'This account cannot be moderated.' });
     }
 

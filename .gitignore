@@ -10,6 +10,7 @@ node_modules
 dist
 dist-ssr
 *.local
+SECURITY_AUDIT.md
 
 # Editor directories and files
 .vscode/*

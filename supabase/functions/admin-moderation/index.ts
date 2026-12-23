@@ -64,7 +64,13 @@ Deno.serve(async (request) => {
     }
 
     let input: Record<string, unknown>;
-    try { input = await request.json(); }
+    try {
+      const body = await request.text();
+      if (new TextEncoder().encode(body).length > 4096) return response(origin, 413, { error: 'Request too large.' });
+      const parsed: unknown = JSON.parse(body);
+      if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) throw new Error('Invalid body');
+      input = parsed as Record<string, unknown>;
+    }
     catch { return response(origin, 400, { error: 'Invalid request.' }); }
     const action = input.action;
     const targetId = input.targetId;
@@ -74,11 +80,15 @@ Deno.serve(async (request) => {
       || targetId === actorId || reason.length < 3 || reason.length > 240) {
       return response(origin, 400, { error: 'Check the action and reason.' });
     }
-    const [{ data: targetAdmin }, { data: targetProfile }, { data: targetPrivate }] = await Promise.all([
+    const [{ data: targetAdmin, error: targetAdminError }, { data: targetProfile, error: targetProfileError }, { data: targetPrivate, error: targetPrivateError }, { data: targetModeration, error: targetModerationError }] = await Promise.all([
       admin.from('member_admins').select('user_id').eq('user_id', targetId).maybeSingle(),
       admin.from('member_profiles').select('id').eq('id', targetId).maybeSingle(),
       admin.from('member_private').select('user_id').eq('user_id', targetId).maybeSingle(),
+      admin.from('member_moderation').select('banned_at').eq('user_id', targetId).maybeSingle(),
     ]);
+    if (targetAdminError || targetProfileError || targetPrivateError || targetModerationError) {
+      return response(origin, 503, { error: 'Could not check this account.' });
+    }
     if (targetAdmin || !targetProfile || !targetPrivate) {
       return response(origin, 403, { error: 'This account cannot be moderated.' });
     }
@@ -115,7 +125,8 @@ Deno.serve(async (request) => {
       if (![1, 24, 168].includes(hours)) return response(origin, 400, { error: 'Choose a mute duration.' });
       muteUntil = new Date(Date.now() + hours * 60 * 60 * 1000).toISOString();
     }
-    if (action === 'ban') {
+    const wasBanned = Boolean(targetModeration?.banned_at);
+    if (action === 'ban' && !wasBanned) {
       const { error } = await admin.auth.admin.updateUserById(targetId, { ban_duration: '876000h' });
       if (error) return response(origin, 503, { error: 'Could not ban this account.' });
     }
@@ -124,7 +135,7 @@ Deno.serve(async (request) => {
       action_reason: reason, mute_until: muteUntil,
     });
     if (changeError) {
-      if (action === 'ban') await admin.auth.admin.updateUserById(targetId, { ban_duration: 'none' });
+      if (action === 'ban' && !wasBanned) await admin.auth.admin.updateUserById(targetId, { ban_duration: 'none' });
       return response(origin, 503, { error: 'Could not apply moderation.' });
     }
     if (action === 'unban') {

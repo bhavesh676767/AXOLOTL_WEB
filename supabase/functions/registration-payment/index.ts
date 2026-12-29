@@ -47,6 +47,7 @@ async function confirm(orderId: string, paymentId: string) {
 Deno.serve(async (request) => {
   if (!url || !serviceKey) return reply(null, 503, { error: 'Payments are unavailable.' });
   const { data: config, error: configError } = await admin.rpc('payment_server_config');
+  if (configError) console.error('Payment configuration error', configError.code, configError.message);
   if (configError || !config?.key_id || !config?.key_secret) return reply(null, 503, { error: 'Payments are unavailable.' });
   keyId = config.key_id;
   keySecret = config.key_secret;

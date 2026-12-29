@@ -26,7 +26,7 @@ function SkillPlain({ value }) {
 function AdminBadge({ compact = false }) { return <span className={`admin-badge relative inline-flex shrink-0 items-center justify-center rounded-full border border-current font-sans font-bold leading-none tracking-[.04em] align-middle ${compact ? 'px-1.5 py-0.5 text-[8px]' : 'px-2 py-1 text-[10px]'}`}>ADMIN</span>; }
 
 function MemberCard({ member, currentUserId, onTeamUp, onView, pendingRequest, expanded }) {
-  return <article className="assembly-capsule group relative flex min-h-[108px] min-w-0 items-center gap-2 rounded-[18px] border-[1.5px] border-[#171717] py-3 pl-6 pr-3 transition-[filter] duration-200 hover:brightness-[1.03] sm:gap-4 sm:pl-8 sm:pr-5" style={{ background: member.registration_status === 'paid' ? profileTint(profileColorFor(member)) : 'linear-gradient(135deg,#f0f0f0,#c9c9c9)' }}>
+  return <article className="assembly-capsule group relative flex min-h-[108px] min-w-0 items-center gap-2 rounded-[18px] border-[2px] border-[#171717] py-3 pl-6 pr-3 transition-[filter] duration-200 hover:brightness-[1.03] sm:gap-4 sm:pl-8 sm:pr-5" style={{ background: member.registration_status === 'paid' ? profileTint(profileColorFor(member)) : 'linear-gradient(135deg,#f0f0f0,#c9c9c9)' }}>
     <button type="button" onClick={onView} aria-label={`View ${member.full_name}'s profile`} aria-expanded={expanded} className="relative z-10 flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7020b5] sm:gap-5"><span className="shrink-0"><Portrait member={member} size="h-[68px] w-[68px] sm:h-[78px] sm:w-[78px]" round /></span><span className="min-w-0 flex-1 py-1"><span className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="break-words font-malevice text-xl font-black leading-tight sm:text-[26px]">{member.full_name}</span>{member.is_admin && <AdminBadge />}{member.registration_status !== 'paid' && <span className="rounded-full border border-[#666] px-2 py-1 text-[10px] font-bold">Registration pending</span>}{member.age && <><span className="hidden h-5 w-px bg-[#555] sm:block" /><span className="text-sm font-normal sm:text-lg">Age {member.age}</span></>}<span className="hidden h-5 w-px bg-[#555] sm:block" /><span className="text-sm sm:text-lg"><SkillPlain value={member.skill_level} /></span></span>{member.bio && <span className="mt-1.5 block whitespace-pre-wrap break-words text-sm font-normal leading-[1.45] text-[#333] sm:text-[17px]">{member.bio}</span>}</span></button>
     <div className="relative z-10 hidden shrink-0 items-center gap-3 sm:flex">{(member.social_links || []).slice(0, 3).map((url) => <SocialLink key={url} url={url} compact bare />)}</div>
     {member.id !== currentUserId && (pendingRequest ? <span className="shrink-0 text-[10px] font-bold text-[#66736b]">Pending</span> : <button type="button" onClick={() => onTeamUp(member)} aria-label={`Ask ${member.full_name} to team up`} className="profile-team-action flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#111317] transition hover:bg-[#e9eee9]" title="Ask to team up"><UserPlus className="h-4 w-4" /></button>)}
@@ -74,7 +74,7 @@ function TeamUpDialog({ member, onClose, onSend }) {
 }
 
 function TeamRequestsPanel({ user, requests, people, loading, error, onRespond, busyId }) {
-  return <section className="dashboard-requests mt-5 rounded-[22px] border-[1.5px] border-[#171717] bg-[#F8F4EB] p-5 sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-malevice text-[30px] font-black sm:text-[34px]">Team-up requests</h2></div><button type="button" onClick={() => navigateTo('#assembly')} className="inline-flex items-center gap-1 text-[17px] font-semibold text-[#00666D] hover:underline">Find builders <ArrowRight className="h-5 w-5" /></button></div>
+  return <section className="dashboard-requests mt-5 rounded-[22px] border-[2px] border-[#171717] bg-[#F8F4EB] p-5 sm:p-7"><div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-malevice text-[30px] font-black sm:text-[34px]">Team-up requests</h2></div><button type="button" onClick={() => navigateTo('#assembly')} className="inline-flex items-center gap-1 text-[17px] font-semibold text-[#00666D] hover:underline">Find builders <ArrowRight className="h-5 w-5" /></button></div>
     {loading ? <p className="mt-6 text-sm text-[#718078]">Loading requests…</p> : requests.length === 0 ? <p className="mt-6 rounded-[13px] bg-[#EDE9E1] p-5 text-[18px] text-[#666]">No requests yet.</p> : <div className="mt-5 grid gap-3 lg:grid-cols-2">{requests.map((request) => { const incoming = request.recipient_id === user.id; const other = people[incoming ? request.sender_id : request.recipient_id] || { full_name: 'Builder', avatar_path: null }; return <article key={request.id} className="rounded-[1.2rem] border border-[#e6ebe4] bg-[#fafbf8] p-4"><div className="flex items-center gap-3"><Portrait member={other} size="h-10 w-10" round /><div className="min-w-0 flex-1"><h3 className="truncate text-sm font-extrabold">{other.full_name}</h3><p className="text-[11px] text-[#738078]">{incoming ? 'Wants to team up with you' : 'You sent a request'}</p></div><span className={`rounded-full px-2.5 py-1 text-[10px] font-bold ${request.status === 'accepted' ? 'bg-[#e4f4e7] text-[#2d7b48]' : request.status === 'pending' ? 'bg-[#fff0ce] text-[#8b6720]' : 'bg-[#eef0ee] text-[#66736b]'}`}>{request.status}</span></div><p className="mt-3 whitespace-pre-wrap break-words text-xs leading-5 text-[#4c5b52]">{request.note}</p>{request.status === 'pending' && <div className="mt-4 flex gap-2">{incoming ? <><button type="button" disabled={busyId === request.id} onClick={() => onRespond(request.id, 'accepted')} className="inline-flex items-center gap-1.5 rounded-lg bg-[#111317] px-3 py-2 text-[11px] font-bold text-white disabled:opacity-50"><Check className="h-3.5 w-3.5" /> Accept</button><button type="button" disabled={busyId === request.id} onClick={() => onRespond(request.id, 'declined')} className="rounded-lg border border-[#dce4dc] px-3 py-2 text-[11px] font-bold disabled:opacity-50">Decline</button></> : <button type="button" disabled={busyId === request.id} onClick={() => onRespond(request.id, 'cancelled')} className="rounded-lg border border-[#dce4dc] px-3 py-2 text-[11px] font-bold disabled:opacity-50">Cancel request</button>}</div>}</article>; })}</div>}{error && <p role="alert" className="mt-4 text-xs font-semibold text-[#a33e3e]">{error}</p>}</section>;
 }
 
@@ -218,23 +218,23 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
           </div>
         </div> : <div className="mt-7">
           <div className="dashboard-top-grid grid gap-4 md:grid-cols-2 xl:grid-cols-3 lg:gap-5">
-            <section className="min-h-[185px] rounded-[22px] border-[1.5px] border-[#171717] bg-[#FFE585] p-7">
+            <section className="min-h-[185px] rounded-[22px] border-[2px] border-[#171717] bg-[#FFE585] p-7">
               <h2 className="text-[20px] font-semibold">The event</h2>
               <p className="mt-4 font-malevice font-black text-[clamp(2rem,3vw,2.7rem)] leading-none">48 HOURS.</p>
             </section>
-            <section className="min-h-[185px] rounded-[22px] border-[1.5px] border-[#171717] bg-[#F5CBE0] p-7">
+            <section className="min-h-[185px] rounded-[22px] border-[2px] border-[#171717] bg-[#F5CBE0] p-7">
               <h2 className="text-[20px] font-semibold">Your profile</h2>
               <p className="mt-4 break-words font-malevice font-black text-[clamp(1.8rem,2.8vw,2.6rem)] leading-none">{profile.full_name.toUpperCase()} {profile.is_admin && <AdminBadge />}</p>
               <button type="button" onClick={() => navigateTo('#setup')} className="mt-4 inline-flex items-center gap-2 text-[18px] font-semibold hover:underline">Edit details <ArrowRight className="h-5 w-5" /></button>
             </section>
-            <section className="min-h-[185px] rounded-[22px] border-[1.5px] border-[#171717] bg-[#D6E8C4] p-7">
+            <section className="min-h-[185px] rounded-[22px] border-[2px] border-[#171717] bg-[#D6E8C4] p-7">
               <h2 className="text-[20px] font-semibold">Your people</h2>
               <p className="mt-4 font-malevice font-black text-[clamp(2rem,3vw,2.7rem)] leading-none">ASSEMBLY.</p>
               <button type="button" onClick={() => navigateTo('#assembly')} className="mt-4 inline-flex items-center gap-2 text-[18px] font-semibold hover:underline">Meet the builders <ArrowRight className="h-5 w-5" /></button>
             </section>
           </div>
           <div className="dashboard-middle-grid mt-5 grid gap-4 xl:grid-cols-[1.08fr_.92fr] lg:gap-5">
-            <section className="min-h-[245px] rounded-[22px] border-[1.5px] border-[#171717] p-7" style={{ background: payment?.status === 'paid' ? profileTint(profileColorFor(profile)) : 'linear-gradient(135deg,#f0f0f0,#c9c9c9)' }}>
+            <section className="min-h-[245px] rounded-[22px] border-[2px] border-[#171717] p-7" style={{ background: payment?.status === 'paid' ? profileTint(profileColorFor(profile)) : 'linear-gradient(135deg,#f0f0f0,#c9c9c9)' }}>
               <h2 className="text-[20px] font-semibold">Your corner</h2>
               {payment?.status !== 'paid' && <span className="mt-2 inline-block rounded-full border border-[#555] px-3 py-1 text-xs font-bold">Registration pending</span>}
               <div className="mt-4 flex flex-wrap items-center gap-5 sm:flex-nowrap">
@@ -247,7 +247,7 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
               </div>
               <button type="button" onClick={copyReferral} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#171717] hover:underline"><Copy className="h-4 w-4" />{copied ? 'Copied invite link' : 'Copy invite link'}</button>
             </section>
-            <section className="min-h-[245px] rounded-[22px] border-[1.5px] border-[#171717] bg-[#151515] p-7 text-white">
+            <section className="min-h-[245px] rounded-[22px] border-[2px] border-[#171717] bg-[#151515] p-7 text-white">
               <h2 className="text-[20px] font-semibold">Jump in</h2>
               <p className="mt-4 font-malevice font-black text-[clamp(2rem,3vw,2.8rem)] leading-none">MAKE IT TOGETHER.</p>
               <button type="button" onClick={() => navigateTo('#assembly')} className="mt-7 inline-flex min-h-[55px] items-center gap-2 rounded-[16px] bg-[#F8F4EB] px-5 text-[18px] font-semibold text-[#151515] transition hover:translate-x-0.5"><span>Open Assembly</span><ArrowRight className="h-5 w-5" /></button>

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, ChevronLeft, ChevronRight, Plus, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, Plus, X } from 'lucide-react';
 import AuthLayout from './AuthLayout';
 import AvatarEditor from './AvatarEditor';
 import { avatarUrl, loadMyProfile, saveMemberProfile, skillLevels } from '../lib/profile';
@@ -29,8 +29,6 @@ export default function ProfileSetupPage({ user, profile, privateDetails, onSave
   const [presetPreview, setPresetPreview] = useState(null);
   const [presetZoom, setPresetZoom] = useState(1);
   const skillRef = useRef(null);
-  const presetListRef = useRef(null);
-  const [confirmed, setConfirmed] = useState(Boolean(profile));
   const [form, setForm] = useState({
     fullName: profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || '',
     email: user.email || '',
@@ -75,7 +73,6 @@ export default function ProfileSetupPage({ user, profile, privateDetails, onSave
     if (form.fullName.trim().length < 2 || form.fullName.trim().length > 80) return setError('Enter your full name.');
     if (!Number.isInteger(Number(form.age)) || Number(form.age) < 1 || Number(form.age) > 120) return setError('Enter a valid age.');
     if (!/^\+?[0-9]{7,15}$/.test(form.phone.replace(/[\s()\-]/g, ''))) return setError('Enter a valid phone number with country code.');
-    if (!profile && !confirmed) return setError('Confirm your name and email to continue.');
     setError('');
     setStep(1);
   };
@@ -107,12 +104,11 @@ export default function ProfileSetupPage({ user, profile, privateDetails, onSave
       <h1 className="profile-edit-title mt-3 font-malevice text-[clamp(2.6rem,4vw,3.8rem)] font-black leading-[.9]">{step === 0 ? 'YOUR DETAILS.' : 'YOUR VIBE.'}</h1>
       {step === 0 ? <form onSubmit={next} className="profile-details-form mt-6 grid gap-4 sm:grid-cols-2">
         <div className="profile-photo-card flex items-center gap-4 sm:col-span-2"><AvatarEditor name={form.fullName} currentPath={form.avatarRemove ? null : profile?.avatar_path} preview={form.preview || (form.avatarPreset ? avatarUrl(form.avatarPreset) : '')} onChange={(blob, preview) => setForm((current) => ({ ...current, avatarBlob: blob, avatarPreset: null, avatarRemove: false, preview }))} /><div><p className="text-sm font-bold">Profile photo</p><p className="mt-1 text-xs leading-5 text-[#71807a]">Upload and adjust, or choose a preset below.</p>{(profile?.avatar_path || form.avatarPreset || form.avatarBlob) && !form.avatarRemove && <button type="button" onClick={() => setForm((current) => ({ ...current, avatarBlob: null, avatarPreset: null, avatarRemove: true, preview: '' }))} className="mt-1.5 text-[11px] font-semibold text-[#a04747] hover:underline">Remove photo</button>}</div></div>
-        <div className="profile-presets min-w-0 sm:col-span-2"><p className="mb-2 text-[11px] font-bold text-[#596862]">Choose a preset</p><div className="flex min-w-0 items-center gap-2"><button type="button" onClick={() => presetListRef.current?.scrollBy({ left: -260, behavior: 'smooth' })} aria-label="Previous profile photo presets" className="profile-preset-arrow flex h-8 w-7 shrink-0 items-center justify-center"><ChevronLeft className="h-5 w-5" /></button><div ref={presetListRef} role="group" aria-label="Profile photo presets" tabIndex="0" className="profile-preset-list flex min-w-0 flex-1 gap-2 overflow-x-auto pb-2">{presets.map((preset, index) => <button key={preset} type="button" onClick={() => { setPresetZoom(1); setPresetPreview(preset); }} aria-label={`Preview profile photo preset ${index + 1}`} aria-pressed={form.avatarPreset === preset} className={`profile-preset-thumb h-14 w-14 shrink-0 overflow-hidden rounded-xl border-2 bg-[#f0f3ef] transition hover:scale-105 ${form.avatarPreset === preset ? 'border-[#171717]' : 'border-transparent'}`}><img src={avatarUrl(preset)} alt="" loading="lazy" decoding="async" width="56" height="56" className="h-full w-full object-contain" /></button>)}</div><button type="button" onClick={() => presetListRef.current?.scrollBy({ left: 260, behavior: 'smooth' })} aria-label="Next profile photo presets" className="profile-preset-arrow flex h-8 w-7 shrink-0 items-center justify-center"><ChevronRight className="h-5 w-5" /></button></div></div>
+        <div className="profile-presets min-w-0 sm:col-span-2"><p className="mb-2 text-[11px] font-bold text-[#596862]">Choose a preset</p><div role="group" aria-label="Profile photo presets" className="profile-preset-list grid grid-cols-5 gap-2 sm:grid-cols-7">{presets.map((preset, index) => <button key={preset} type="button" onClick={() => { setPresetZoom(1); setPresetPreview(preset); }} aria-label={`Preview profile photo preset ${index + 1}`} aria-pressed={form.avatarPreset === preset} className={`profile-preset-thumb aspect-square w-full overflow-hidden rounded-xl border-2 bg-[#f0f3ef] transition-[transform,border-color] duration-200 ease-out hover:-translate-y-0.5 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#0b807b] ${form.avatarPreset === preset ? 'border-[#171717]' : 'border-transparent'}`}><img src={avatarUrl(preset)} alt="" loading="lazy" decoding="async" width="56" height="56" className="h-full w-full object-contain" /></button>)}</div></div>
         <label className="text-xs font-bold">Full name<input autoFocus required maxLength="80" autoComplete="name" value={form.fullName} onChange={(event) => update('fullName', event.target.value)} className={fieldClass} placeholder="Your full name" /></label>
         <label className="text-xs font-bold">Email<input required type="email" readOnly={!profile} autoComplete="email" value={form.email} onChange={(event) => update('email', event.target.value)} className={`${fieldClass} ${profile ? '' : 'cursor-default text-[#596662]'}`} aria-description={profile ? 'Email changes need confirmation' : 'Email comes from your signed-in account'} /></label>
         <label className="text-xs font-bold">Age<input required type="number" inputMode="numeric" min="1" max="120" value={form.age} onChange={(event) => update('age', event.target.value)} className={fieldClass} placeholder="Your age" /></label>
         <label className="text-xs font-bold">Phone number<input required type="tel" autoComplete="tel" value={form.phone} onChange={(event) => update('phone', event.target.value)} className={fieldClass} placeholder="+91 9876543210" /></label>
-        {!profile && <label className="flex cursor-pointer items-center gap-2.5 text-xs font-semibold text-[#52605c] sm:col-span-2"><input type="checkbox" checked={confirmed} onChange={(event) => setConfirmed(event.target.checked)} className="h-4 w-4 accent-[#0b807b]" /> Name and email look right</label>}
         <button type="submit" className="profile-primary-button flex items-center justify-center gap-2 rounded-xl bg-[#0b6a6d] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#08575a] sm:col-span-2">Continue <ArrowRight className="h-4 w-4" /></button>
       </form> : <form onSubmit={submit} className="profile-vibe-form mt-6">
         <div className="profile-preview-card mb-6 flex items-center gap-3 rounded-2xl border border-[#dce1df] bg-[#f7f8f6] p-2.5 pr-4">

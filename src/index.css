@@ -47,6 +47,17 @@
   html { scroll-behavior: auto; }
 }
 
+/* Keep interaction feedback quiet and consistent across the site. */
+button, a, input, textarea, select {
+  transition-property: background-color, border-color, color, opacity, box-shadow, transform;
+  transition-duration: 180ms;
+  transition-timing-function: ease-out;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  button, a, input, textarea, select { transition-duration: 0ms !important; }
+}
+
 .font-chello {
   font-family: 'The Chello', cursive, serif, sans-serif;
 }
@@ -444,14 +455,14 @@
 }
 .profile-edit-page .auth-art {
   min-height: 0;
-  border: 1.5px solid var(--profile-line);
+  border: 2px solid var(--profile-line);
   border-radius: 18px;
 }
 .profile-edit-page .auth-art video + div { display: none; }
 .profile-edit-page .auth-art-label {
   bottom: 12px;
   left: 17px;
-  border: 1.5px solid var(--profile-line);
+  border: 2px solid var(--profile-line);
   background: var(--profile-paper);
   padding: 5px 11px;
   color: var(--profile-ink);
@@ -503,7 +514,7 @@
 .profile-edit-page .profile-edit-field,
 .profile-edit-page .profile-skill > button {
   min-height: 47px;
-  border: 1.5px solid var(--profile-line);
+  border: 2px solid var(--profile-line);
   border-radius: 11px;
   background: transparent;
   padding: 11px 15px;
@@ -522,7 +533,7 @@
 }
 .profile-edit-page .profile-photo-card,
 .profile-edit-page .profile-preview-card {
-  border: 1.5px solid #70d72b;
+  border: 2px solid #70d72b;
   border-radius: 14px;
   background: #edf8d8;
   padding: 9px 11px;
@@ -538,17 +549,11 @@
 .profile-edit-page .profile-photo-card p:nth-child(2),
 .profile-edit-page .profile-preview-card span span:nth-child(2) { color: #606c5c; }
 .profile-edit-page .profile-presets > p { color: var(--profile-ink); font-size: 14px; }
-.profile-edit-page .profile-preset-arrow { color: var(--profile-ink); }
-.profile-edit-page .profile-preset-arrow:hover { transform: scale(1.13); }
-.profile-edit-page .profile-preset-list { scrollbar-color: #929292 #e4e2d9; scrollbar-width: thin; }
-.profile-edit-page .profile-preset-list::-webkit-scrollbar { height: 6px; }
-.profile-edit-page .profile-preset-list::-webkit-scrollbar-thumb { border-radius: 9px; background: #929292; }
-.profile-edit-page .profile-preset-list::-webkit-scrollbar-track { border-radius: 9px; background: #e4e2d9; }
-.profile-edit-page .profile-preset-thumb { width: 52px; height: 52px; border-radius: 9px; }
+.profile-edit-page .profile-preset-thumb { width: 100%; height: auto; border-radius: 9px; }
 .profile-edit-page .profile-primary-button,
 .profile-edit-page .profile-vibe-form > div:last-child > button:last-child {
   min-height: 50px;
-  border: 1.5px solid var(--profile-line);
+  border: 2px solid var(--profile-line);
   border-radius: 12px;
   background: var(--profile-ink);
   color: white;
@@ -562,7 +567,7 @@
 .profile-edit-page .profile-preview-card { padding: 6px 10px; }
 .profile-edit-page .profile-preview-card > span:first-child { width: 56px; height: 56px; border: 1px solid var(--profile-line); }
 .profile-edit-page .profile-change-photo {
-  border: 1.5px solid var(--profile-line);
+  border: 2px solid var(--profile-line);
   border-radius: 11px;
   background: var(--profile-paper);
   color: var(--profile-ink);
@@ -571,7 +576,7 @@
 .profile-edit-page .profile-vibe-form .profile-edit-field,
 .profile-edit-page .profile-vibe-form .profile-skill > button { min-height: 44px; }
 .profile-edit-page .profile-skill [role="listbox"] {
-  border: 1.5px solid var(--profile-line);
+  border: 2px solid var(--profile-line);
   background: var(--profile-paper);
   box-shadow: none;
 }
@@ -582,7 +587,7 @@
 .profile-edit-page .profile-vibe-form label > span { color: #737373; }
 .profile-edit-page .profile-vibe-form textarea { height: 54px; min-height: 54px; }
 .profile-edit-page .profile-vibe-form #social-link + button {
-  border: 1.5px solid var(--profile-line);
+  border: 2px solid var(--profile-line);
   color: var(--profile-ink);
 }
 .profile-edit-page .profile-vibe-form #social-link + button:hover { background: #eae8df; }
@@ -598,7 +603,7 @@
 .profile-edit-page .profile-vibe-form [role="switch"][aria-checked="true"] > span:first-child { background: #70d72b; }
 .profile-edit-page .profile-vibe-form > div:last-child > button:first-child {
   min-height: 50px;
-  border: 1.5px solid var(--profile-line);
+  border: 2px solid var(--profile-line);
   border-radius: 12px;
   background: var(--profile-paper);
   color: var(--profile-ink);
@@ -642,7 +647,7 @@
 }
 .auth-redesign-page .auth-shell {
   max-width: 1140px;
-  border: 1.5px solid var(--auth-line);
+  border: 2px solid var(--auth-line);
   border-radius: 27px;
   background: var(--auth-paper);
   padding: 14px;
@@ -650,7 +655,7 @@
 }
 .auth-redesign-page .auth-art {
   min-height: 0;
-  border: 1.5px solid var(--auth-line);
+  border: 2px solid var(--auth-line);
   border-radius: 18px;
 }
 .auth-redesign-page .auth-art-label {
@@ -696,7 +701,7 @@
 .auth-redesign-page .auth-input {
   min-height: 47px;
   margin-top: 7px;
-  border: 1.5px solid var(--auth-line);
+  border: 2px solid var(--auth-line);
   border-radius: 11px;
   background: transparent;
   padding: 11px 14px;
@@ -786,7 +791,7 @@
 .auth-redesign-page .auth-social > div:nth-child(2) { margin-top: 15px; }
 .auth-redesign-page .auth-social-button {
   min-height: 49px;
-  border: 1.5px solid var(--auth-line);
+  border: 2px solid var(--auth-line);
   border-radius: 12px;
   background: var(--auth-paper);
   color: var(--auth-ink);

@@ -24,11 +24,12 @@ function loadCheckout() {
 export default function RegistrationPayment({ user, onPaid, compact = false }) {
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const [checkoutEnabled, setCheckoutEnabled] = useState(false);
   const onPaidRef = useRef(onPaid);
   onPaidRef.current = onPaid;
   useEffect(() => {
     let active = true;
-    callPayment('status').then((data) => { if (active && data.status === 'paid') onPaidRef.current(); }).catch(() => {});
+    callPayment('status').then((data) => { if (!active) return; setCheckoutEnabled(Boolean(data.checkoutEnabled)); if (data.status === 'paid') onPaidRef.current(); }).catch(() => {});
     return () => { active = false; };
   }, []);
   const pay = async () => {
@@ -62,11 +63,11 @@ export default function RegistrationPayment({ user, onPaid, compact = false }) {
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }
   };
-  return <section className={compact ? 'rounded-[22px] border-[1.5px] border-[#171717] bg-gradient-to-br from-[#f2f2f2] to-[#d9d9d9] p-6' : 'mx-auto mt-8 max-w-xl rounded-[24px] border-[1.5px] border-[#171717] bg-white p-7 sm:p-10'}>
+  return <section className={compact ? 'rounded-[22px] border-[2px] border-[#171717] bg-gradient-to-br from-[#f2f2f2] to-[#d9d9d9] p-6' : 'mx-auto mt-8 max-w-xl rounded-[24px] border-[2px] border-[#171717] bg-white p-7 sm:p-10'}>
     <CreditCard className="h-7 w-7" aria-hidden="true" />
     <h2 className="mt-3 font-malevice text-3xl font-black">Complete your registration</h2>
-    <p className="mt-2 text-sm leading-6 text-[#3d4545]">Your profile is saved. Pay ₹799 to confirm your place in the jam.</p>
-    <div className="mt-6 flex flex-wrap items-center gap-3"><button type="button" onClick={pay} disabled={busy} className="rounded-xl bg-[#111317] px-6 py-3.5 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Please wait…' : 'Pay ₹799'} <ArrowRight className="ml-1 inline h-4 w-4" /></button><button type="button" onClick={check} disabled={busy} className="rounded-xl border border-[#171717] px-4 py-3.5 text-sm font-semibold disabled:opacity-50">Check payment</button></div>
+    <p className="mt-2 text-sm leading-6 text-[#3d4545]">{checkoutEnabled ? 'Your profile is saved. Pay ₹799 to confirm your place in the jam.' : 'Your profile is saved. Payments will open soon; you can enter the dashboard now.'}</p>
+    <div className="mt-6 flex flex-wrap items-center gap-3">{checkoutEnabled && <button type="button" onClick={pay} disabled={busy} className="rounded-xl bg-[#111317] px-6 py-3.5 text-sm font-bold text-white disabled:opacity-50">{busy ? 'Please wait…' : 'Pay ₹799'} <ArrowRight className="ml-1 inline h-4 w-4" /></button>}<button type="button" onClick={check} disabled={busy} className="rounded-xl border border-[#171717] px-4 py-3.5 text-sm font-semibold disabled:opacity-50">Check payment</button></div>
     {!compact && <button type="button" onClick={() => navigateTo('#projects')} className="mt-5 text-sm font-semibold underline">Pay later and enter dashboard</button>}
     {message && <p role="status" className="mt-4 text-sm">{message}</p>}
   </section>;

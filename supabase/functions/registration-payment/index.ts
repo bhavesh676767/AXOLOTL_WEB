@@ -2,6 +2,8 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const origins = new Set(['https://www.axolotl.co.in', 'https://axolotl.co.in', 'http://localhost:5173']);
 const amount = 79900;
+// Turn on only after Razorpay KYC, webhook setup, and a completed payment test.
+const checkoutEnabled = false;
 const encoder = new TextEncoder();
 const url = Deno.env.get('SUPABASE_URL') || '';
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -96,7 +98,7 @@ Deno.serve(async (request) => {
         const payments = await razorpay(`orders/${encodeURIComponent(row.order_id)}/payments`);
         for (const payment of payments.items || []) if (payment.status === 'captured' && await confirm(row.order_id, payment.id)) return reply(origin, 200, { status: 'paid' });
       }
-      return reply(origin, 200, { status: 'pending' });
+      return reply(origin, 200, { status: 'pending', checkoutEnabled });
     }
     if (endpoint === 'verify') {
       const input = JSON.parse(raw);
@@ -107,6 +109,7 @@ Deno.serve(async (request) => {
       return reply(origin, await confirm(orderId, paymentId) ? 200 : 202, { status: (await admin.from('registration_payments').select('status').eq('user_id', userId).single()).data?.status || 'pending' });
     }
     if (endpoint !== 'create') return reply(origin, 404, { error: 'Unknown action.' });
+    if (!checkoutEnabled) return reply(origin, 503, { error: 'Payments are opening soon.' });
     const { data: recent } = await admin.from('registration_payment_orders').select('order_id,created_at').eq('user_id', userId).is('paid_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
     if (recent && Date.now() - new Date(recent.created_at).getTime() < 15 * 60_000) return reply(origin, 200, { keyId, orderId: recent.order_id, amount, currency: 'INR' });
     const order = await razorpay('orders', 'POST', { amount, currency: 'INR', receipt: crypto.randomUUID(), notes: { purpose: 'AXOLOTL registration' } });

@@ -96,7 +96,7 @@ export default function ProfileSetupPage({ user, profile, privateDetails, onSave
         setNotice('Profile saved. Confirm your new email using the link sent to your inbox.');
         return;
       }
-      navigateTo('#projects');
+      navigateTo(profile ? '#projects' : '#payment');
     } catch (failure) { setError(failure.message); }
     finally { setBusy(false); }
   };

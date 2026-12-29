@@ -11,6 +11,7 @@ import RegisterPage from './components/RegisterPage';
 import AccountPage from './components/AccountPage';
 import DashboardPage from './components/DashboardPage';
 import ProfileSetupPage from './components/ProfileSetupPage';
+import RegistrationPayment from './components/RegistrationPayment';
 import FaqSection from './components/FaqSection';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { signOut } from './lib/auth';
@@ -88,7 +89,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (authReady && ['#projects', '#assembly', '#submission', '#setup', '#admin'].includes(route) && !user) navigateTo('#sign-in');
+    if (authReady && ['#projects', '#assembly', '#submission', '#setup', '#admin', '#payment'].includes(route) && !user) navigateTo('#sign-in');
   }, [authReady, route, user]);
 
   const backHome = () => { window.location.hash = ''; };
@@ -102,7 +103,7 @@ function App() {
     }
     return result;
   };
-  const accountRoute = ['#projects', '#assembly', '#submission', '#setup', '#admin', '#sign-in', '#register'].includes(route);
+  const accountRoute = ['#projects', '#assembly', '#submission', '#setup', '#admin', '#payment', '#sign-in', '#register'].includes(route);
   const completedProfile = Boolean(member?.profile && member?.privateDetails);
   useEffect(() => {
     if (profileReady && route === '#admin' && completedProfile && !member.profile.is_admin) navigateTo('#projects');
@@ -110,7 +111,8 @@ function App() {
   const accountPage = !profileReady ? <main className="min-h-screen bg-[#f9f7eb]" />
     : profileError ? <main className="grid min-h-screen place-items-center bg-[#f9f7eb] p-6 text-[#07090e]"><div className="rounded-2xl bg-white p-8 text-center"><p className="font-semibold">{profileError}</p><button type="button" onClick={() => setProfileAttempt((value) => value + 1)} className="mt-4 rounded-xl bg-[#0b6a6d] px-5 py-3 font-bold text-white">Retry</button></div></main>
     : !completedProfile || route === '#setup' ? <ProfileSetupPage key={user?.id + (route === '#setup' ? '-edit' : '-new')} user={user} profile={member?.profile} privateDetails={member?.privateDetails} onSaved={setMember} />
-    : <DashboardPage user={user} profile={member.profile} route={route} onSignOut={handleSignOut}
+    : route === '#payment' ? <main className="min-h-screen bg-[#f8f4eb] px-4 py-10"><button type="button" onClick={() => navigateTo('#projects')} className="font-semibold underline">Dashboard</button><RegistrationPayment user={user} onPaid={() => { setProfileAttempt((value) => value + 1); navigateTo('#projects'); }} /></main>
+    : <DashboardPage user={user} profile={member.profile} payment={member.payment} onPaymentConfirmed={() => setProfileAttempt((value) => value + 1)} route={route} onSignOut={handleSignOut}
       introSeen={member.privateDetails.dashboard_intro_seen}
       onIntroSeen={() => setMember((current) => ({ ...current, privateDetails: { ...current.privateDetails, dashboard_intro_seen: true } }))} />;
   const page = user && accountRoute ? accountPage

@@ -2,8 +2,7 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const origins = new Set(['https://www.axolotl.co.in', 'https://axolotl.co.in', 'http://localhost:5173']);
 const amount = 79900;
-// Turn on only after Razorpay KYC, webhook setup, and a completed payment test.
-const checkoutEnabled = false;
+const checkoutEnabled = true;
 const encoder = new TextEncoder();
 const url = Deno.env.get('SUPABASE_URL') || '';
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
@@ -99,15 +98,24 @@ Deno.serve(async (request) => {
     if (adminRoleError) throw adminRoleError;
     if (adminRole) return reply(origin, 200, { status: 'exempt' });
     if (!await loadConfig()) return reply(origin, 503, { error: 'Payments are unavailable.' });
-    const { data: current } = await admin.from('registration_payments').select('status').eq('user_id', userId).maybeSingle();
+    const { data: current, error: currentError } = await admin.from('registration_payments').select('status').eq('user_id', userId).maybeSingle();
+    if (currentError) throw currentError;
     if (current?.status === 'paid') return reply(origin, 200, { status: 'paid' });
+    if (current?.status === 'comped' && (endpoint === 'create' || endpoint === 'redeem')) return reply(origin, 200, { status: 'comped' });
+    if (endpoint === 'redeem') {
+      const code = JSON.parse(raw)?.code;
+      if (typeof code !== 'string' || code.length < 1 || code.length > 80) return reply(origin, 400, { error: 'Enter a valid code.' });
+      const { data: redeemed, error: redeemError } = await admin.rpc('redeem_registration_coupon', { p_user_id: userId, p_code: code });
+      if (redeemError) throw redeemError;
+      return redeemed ? reply(origin, 200, { status: 'comped' }) : reply(origin, 400, { error: 'That code is not valid.' });
+    }
     if (endpoint === 'status') {
       const { data: orders } = await admin.from('registration_payment_orders').select('order_id').eq('user_id', userId).is('paid_at', null).order('created_at', { ascending: false }).limit(100);
       for (const row of orders || []) {
         const payments = await razorpay(`orders/${encodeURIComponent(row.order_id)}/payments`);
         for (const payment of payments.items || []) if (payment.status === 'captured' && await confirm(row.order_id, payment.id)) return reply(origin, 200, { status: 'paid' });
       }
-      return reply(origin, 200, { status: 'pending', checkoutEnabled });
+      return reply(origin, 200, { status: current?.status === 'comped' ? 'comped' : 'pending', checkoutEnabled });
     }
     if (endpoint === 'verify') {
       const input = JSON.parse(raw);

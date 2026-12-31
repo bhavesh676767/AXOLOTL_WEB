@@ -71,13 +71,25 @@ function App() {
     if (!supabase) return undefined;
 
     let active = true;
-    supabase.auth.getSession().then(({ data }) => {
+    supabase.auth.getSession().then(async ({ data }) => {
       if (!active) return;
+      if (data.session) {
+        const { error } = await supabase.auth.getUser();
+        if (!active) return;
+        if (error?.status === 401 || error?.status === 403) {
+          await supabase.auth.signOut({ scope: 'local' });
+          if (!active) return;
+          setUser(null);
+          setAuthReady(true);
+          return;
+        }
+      }
       setUser(data.session?.user ?? null);
       setAuthReady(true);
     });
 
-    const { data: { subscription } } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+    const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
+      if (event === 'INITIAL_SESSION') return;
       setUser(nextSession?.user ?? null);
       setAuthReady(true);
     });

@@ -150,7 +150,7 @@ const Footer = () => {
         </div>
       </div>
 
-      <div className="absolute inset-x-0 bottom-0 z-0 h-[55%] w-full overflow-hidden leading-none select-none pointer-events-none opacity-35">
+      <div className="absolute inset-0 z-0 w-full overflow-hidden leading-none select-none pointer-events-none opacity-35">
         {/* Layered wave stage */}
         <div className="relative h-full w-full overflow-hidden">
           {/* Back wave layer (ambient parallax motion with soft opacity) */}
@@ -172,8 +172,6 @@ const Footer = () => {
           </div>
         </div>
 
-        {/* Deep ocean base strip extending flush to the bottom */}
-        <div className="w-full h-5 sm:h-8 md:h-12 bg-[#0570A4] -mt-[1px]" />
       </div>
     </footer>
   );

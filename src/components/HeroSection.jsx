@@ -148,12 +148,12 @@ export const HeroSection = ({ user, onSignOut }) => {
           onClick={toggleMenu}
           aria-expanded={isMenuOpen}
           aria-label="Toggle navigation sheet"
-          className="absolute -top-11 -right-7 pointer-events-auto select-none focus:outline-none cursor-pointer group z-50 sm:-top-10 sm:right-6 lg:-right-3"
+          className="absolute -top-7 -right-6 pointer-events-auto select-none focus:outline-none cursor-pointer group z-50 sm:-top-10 sm:right-6 lg:-right-3"
         >
           <img
             src="/assets/lifebuoy.png?v=3"
             alt="Lifebuoy Menu"
-            className={`w-28 min-[400px]:w-36 md:w-40 lg:w-44 max-w-none h-auto posterize-rotate ${
+            className={`w-[clamp(7.5rem,32vw,9rem)] sm:w-36 md:w-40 lg:w-44 max-w-none h-auto posterize-rotate ${
               isMenuOpen ? 'rotate-[360deg]' : 'rotate-0'
             }`}
           />

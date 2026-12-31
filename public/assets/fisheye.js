@@ -1,7 +1,8 @@
 /**
  * fisheye.js
  * ──────────────────────────────────────────────────────────────────────────
- * CRT-style barrel / fisheye curvature effect — purely additive overlay.
+ * Subtle edge vignette. Barrel distortion is disabled because resampling
+ * the entire page creates jagged borders and seams on high-density screens.
  * Does NOT modify any existing DOM element, CSS rule, or JS file.
  *
  * HOW IT WORKS
@@ -47,13 +48,8 @@
     /** Master switch. Set false to render nothing (pixel-identical to no script). */
     enabled: true,
 
-    /**
-     * Barrel distortion strength.
-     * 0   = no distortion (flat).
-     * 0.08 = ~8% edge compression (default, barely perceptible).
-     * 0.20 = strong CRT curve (may disorient).
-     */
-    strength: 0.08,
+    /** Keep the page pixel-aligned while retaining the edge vignette. */
+    strength: 0,
 
     /**
      * Vignette darkness at the extreme edges (0 = off, 1 = fully black edges).

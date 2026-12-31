@@ -568,6 +568,9 @@ button, a, input, textarea, select {
 .profile-edit-page .profile-preview-card span span:nth-child(2) { color: #606c5c; }
 .profile-edit-page .profile-presets > p { color: var(--profile-ink); font-size: 14px; }
 .profile-edit-page .profile-preset-thumb { width: 100%; height: auto; border-radius: 9px; }
+.profile-preset-list { animation: preset-reveal 180ms ease-out both; }
+@keyframes preset-reveal { from { opacity: 0; transform: translateY(-5px); } to { opacity: 1; transform: translateY(0); } }
+@media (prefers-reduced-motion: reduce) { .profile-preset-list { animation: none; } }
 .profile-edit-page .profile-primary-button,
 .profile-edit-page .profile-vibe-form > div:last-child > button:last-child {
   min-height: 50px;

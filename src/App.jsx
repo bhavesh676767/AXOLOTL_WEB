@@ -108,6 +108,9 @@ function App() {
   useEffect(() => {
     if (profileReady && route === '#admin' && completedProfile && !member.profile.is_admin) navigateTo('#projects');
   }, [profileReady, route, completedProfile, member?.profile?.is_admin]);
+  useEffect(() => {
+    if (profileReady && route === '#payment' && member?.profile?.is_admin) navigateTo('#projects');
+  }, [profileReady, route, member?.profile?.is_admin]);
   const accountPage = !profileReady ? <main className="min-h-screen bg-[#f9f7eb]" />
     : profileError ? <main className="grid min-h-screen place-items-center bg-[#f9f7eb] p-6 text-[#07090e]"><div className="rounded-2xl bg-white p-8 text-center"><p className="font-semibold">{profileError}</p><button type="button" onClick={() => setProfileAttempt((value) => value + 1)} className="mt-4 rounded-xl bg-[#0b6a6d] px-5 py-3 font-bold text-white">Retry</button></div></main>
     : !completedProfile || route === '#setup' ? <ProfileSetupPage key={user?.id + (route === '#setup' ? '-edit' : '-new')} user={user} profile={member?.profile} privateDetails={member?.privateDetails} onSaved={setMember} />

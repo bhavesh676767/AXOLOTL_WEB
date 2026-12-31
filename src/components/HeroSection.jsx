@@ -127,7 +127,7 @@ export const HeroSection = ({ user, onSignOut }) => {
       <div className="absolute inset-0 bg-black/25 pointer-events-none z-[3]" />
 
       {/* Sticky Top Navigation Bar */}
-      <header className="fixed top-0 left-0 w-full z-40 pointer-events-none" style={{ willChange: 'transform', transform: 'translateZ(0)' }}>
+      <header className="fixed top-0 left-0 w-full z-40 pointer-events-none">
         {/* Top Left Logo with Screen Blend Mode (turns black in second section) */}
         <div className="absolute top-9 left-6 sm:top-8 sm:left-8 lg:top-10 lg:left-11 pointer-events-auto">
           <img

@@ -29,14 +29,14 @@ export default function RegistrationPayment({ user, onPaid, compact = false }) {
   onPaidRef.current = onPaid;
   useEffect(() => {
     let active = true;
-    callPayment('status').then((data) => { if (!active) return; setCheckoutEnabled(Boolean(data.checkoutEnabled)); if (data.status === 'paid') onPaidRef.current(); }).catch(() => {});
+    callPayment('status').then((data) => { if (!active) return; setCheckoutEnabled(Boolean(data.checkoutEnabled)); if (data.status === 'paid' || data.status === 'exempt') onPaidRef.current(); }).catch(() => {});
     return () => { active = false; };
   }, []);
   const pay = async () => {
     setBusy(true); setMessage('');
     try {
       const [order] = await Promise.all([callPayment('create'), loadCheckout()]);
-      if (order.status === 'paid') { onPaid(); return; }
+      if (order.status === 'paid' || order.status === 'exempt') { onPaid(); return; }
       const checkout = new window.Razorpay({ key: order.keyId, amount: order.amount, currency: order.currency,
         name: 'AXOLOTL', description: 'Game Jam registration', order_id: order.orderId,
         prefill: { email: user.email || '' }, theme: { color: '#111317' },
@@ -58,7 +58,7 @@ export default function RegistrationPayment({ user, onPaid, compact = false }) {
     setBusy(true); setMessage('');
     try {
       const data = await callPayment('status');
-      if (data.status === 'paid') onPaid();
+      if (data.status === 'paid' || data.status === 'exempt') onPaid();
       else setMessage('No completed payment found yet. If you were charged, wait a moment and check again.');
     } catch (error) { setMessage(error.message); }
     finally { setBusy(false); }

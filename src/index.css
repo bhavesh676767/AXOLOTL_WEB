@@ -39,7 +39,14 @@
   html {
     font-family: -apple-system, BlinkMacSystemFont, 'SF Pro Text', 'Segoe UI', system-ui, sans-serif;
     scroll-behavior: smooth;
+    scrollbar-gutter: auto;
+  }
+}
+
+@media (min-width: 768px) {
+  html:has(.dashboard-shell) {
     scrollbar-gutter: stable;
+    background: #f8f4eb;
   }
 }
 
@@ -1097,14 +1104,15 @@ button, a, input, textarea, select {
   gap: 16px;
 }
 .venue-photo {
-  overflow: hidden;
-  border: 3px solid #07090e;
-  border-radius: 46px;
-  background: #ddd8cc;
+  --venue-stroke: 3px;
+  --venue-radius: 46px;
+  padding: var(--venue-stroke);
+  border-radius: var(--venue-radius);
+  background: #07090e;
 }
 .venue-photo-main { height: clamp(285px, 23.3vw, 420px); }
 .venue-photo-secondary { height: clamp(300px, 24.4vw, 440px); }
-.venue-photo img { display: block; width: 100%; height: 100%; object-fit: cover; }
+.venue-photo img { display: block; width: 100%; height: 100%; border-radius: calc(var(--venue-radius) - var(--venue-stroke)); object-fit: cover; }
 .venue-copy { min-width: 0; transform: translateY(16px); }
 .venue-eyebrow {
   display: inline-flex;
@@ -1187,7 +1195,7 @@ button, a, input, textarea, select {
   .venue-section { padding: 85px 0; }
   .venue-container { width: calc(100% - 40px); gap: 30px; }
   .venue-photos { gap: 10px; }
-  .venue-photo { border-width: 2px; border-radius: 23px; }
+  .venue-photo { --venue-stroke: 2px; --venue-radius: 23px; }
   .venue-photo-main { height: clamp(188px, 57vw, 300px); }
   .venue-photo-secondary { height: clamp(200px, 60vw, 315px); }
   .venue-eyebrow { min-height: 35px; padding: 5px 13px; font-size: 12px; }

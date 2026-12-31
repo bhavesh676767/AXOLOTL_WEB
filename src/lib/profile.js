@@ -27,7 +27,7 @@ export async function loadMyProfile(userId) {
   if (accessResult.data?.[0]?.banned) throw new Error('This account is banned. Contact the AXOLOTL team if you think this is a mistake.');
   const accessUnavailable = accessResult.error?.code === 'PGRST202';
   if (publicResult.error || privateResult.error || adminResult.error || paymentResult.error || (accessResult.error && !accessUnavailable)) throw new Error('Could not load your profile. Please retry.');
-  return { profile: publicResult.data ? { ...publicResult.data, is_admin: Boolean(adminResult.data) } : null, privateDetails: privateResult.data, payment: paymentResult.data };
+  return { profile: publicResult.data ? { ...publicResult.data, is_admin: Boolean(adminResult.data) } : null, privateDetails: privateResult.data, payment: adminResult.data ? { status: 'exempt' } : paymentResult.data };
 }
 
 export async function markDashboardIntroSeen(userId) {

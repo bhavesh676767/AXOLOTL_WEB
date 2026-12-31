@@ -12,6 +12,16 @@ let keySecret = '';
 let webhookSecret = '';
 const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
+async function loadConfig() {
+  const { data: config, error } = await admin.rpc('payment_server_config');
+  if (error) console.error('Payment configuration error', error.code, error.message);
+  if (error || !config?.key_id || !config?.key_secret) return false;
+  keyId = config.key_id;
+  keySecret = config.key_secret;
+  webhookSecret = config.webhook_secret || '';
+  return true;
+}
+
 function reply(origin: string | null, status: number, body: object) {
   return new Response(JSON.stringify(body), { status, headers: {
     'content-type': 'application/json', 'cache-control': 'no-store', 'vary': 'Origin',
@@ -48,12 +58,6 @@ async function confirm(orderId: string, paymentId: string) {
 
 Deno.serve(async (request) => {
   if (!url || !serviceKey) return reply(null, 503, { error: 'Payments are unavailable.' });
-  const { data: config, error: configError } = await admin.rpc('payment_server_config');
-  if (configError) console.error('Payment configuration error', configError.code, configError.message);
-  if (configError || !config?.key_id || !config?.key_secret) return reply(null, 503, { error: 'Payments are unavailable.' });
-  keyId = config.key_id;
-  keySecret = config.key_secret;
-  webhookSecret = config.webhook_secret || '';
   const origin = request.headers.get('origin');
   if (origin && !origins.has(origin)) return reply(null, 403, { error: 'Origin not allowed.' });
   if (request.method === 'OPTIONS') return new Response(null, { status: 204, headers: {
@@ -66,6 +70,7 @@ Deno.serve(async (request) => {
   try {
     const endpoint = new URL(request.url).searchParams.get('action');
     if (endpoint === 'webhook') {
+      if (!await loadConfig()) return reply(null, 503, { error: 'Payments are unavailable.' });
       if (!webhookSecret || !equal(await hmac(webhookSecret, raw), request.headers.get('x-razorpay-signature') || '')) return reply(null, 401, { error: 'Invalid signature.' });
       const event = JSON.parse(raw);
       if (event.event === 'payment.captured' || event.event === 'order.paid') {
@@ -90,6 +95,10 @@ Deno.serve(async (request) => {
     const { data: profile } = await admin.from('member_profiles').select('id').eq('id', userId).maybeSingle();
     const { data: privateDetails } = await admin.from('member_private').select('user_id').eq('user_id', userId).maybeSingle();
     if (!profile || !privateDetails) return reply(origin, 403, { error: 'Complete your profile first.' });
+    const { data: adminRole, error: adminRoleError } = await admin.from('member_admins').select('user_id').eq('user_id', userId).maybeSingle();
+    if (adminRoleError) throw adminRoleError;
+    if (adminRole) return reply(origin, 200, { status: 'exempt' });
+    if (!await loadConfig()) return reply(origin, 503, { error: 'Payments are unavailable.' });
     const { data: current } = await admin.from('registration_payments').select('status').eq('user_id', userId).maybeSingle();
     if (current?.status === 'paid') return reply(origin, 200, { status: 'paid' });
     if (endpoint === 'status') {

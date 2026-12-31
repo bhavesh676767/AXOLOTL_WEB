@@ -237,7 +237,7 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
           <div className="dashboard-middle-grid mt-5 grid gap-4 xl:grid-cols-[1.08fr_.92fr] lg:gap-5">
             <section className="min-h-[245px] rounded-[22px] border-[2px] border-[#171717] p-7" style={{ background: ['paid', 'comped', 'exempt'].includes(payment?.status) ? profileTint(profileColorFor(profile)) : 'linear-gradient(135deg,#f0f0f0,#c9c9c9)' }}>
               <h2 className="text-[20px] font-semibold">Your corner</h2>
-              {!['paid', 'comped', 'exempt'].includes(payment?.status) && <span className="mt-2 inline-block rounded-full border border-[#555] px-3 py-1 text-xs font-bold">Registration pending</span>}
+              <span className={`mt-2 inline-block rounded-full border px-3 py-1 text-xs font-bold ${['paid', 'comped', 'exempt'].includes(payment?.status) ? 'border-[#326b48] bg-[#e7f6e8] text-[#245d3b]' : 'border-[#555]'}`}>{['paid', 'comped', 'exempt'].includes(payment?.status) ? 'Place confirmed' : 'Registration pending'}</span>
               <div className="mt-4 flex flex-wrap items-center gap-5 sm:flex-nowrap">
                 <div className="ticket-avatar"><Portrait member={profile} size="h-24 w-24 md:h-28 md:w-28 min-[1200px]:h-[132px] min-[1200px]:w-[132px]" /></div>
                 <div className="min-w-0">

@@ -164,7 +164,7 @@ export const HeroSection = ({ user, onSignOut }) => {
             type="button"
             onClick={() => navigateTo(user ? '#projects' : '#sign-in')}
             aria-label={user ? 'Open dashboard' : 'Sign in'}
-            className="group relative flex min-h-9 items-center justify-center overflow-hidden rounded-full border px-5 py-2.5 text-xs font-bold uppercase tracking-widest transition-[border-color,color,transform] duration-300 hover:scale-105 sm:px-4 sm:py-2 lg:px-6 lg:py-3.5"
+            className="group relative flex min-h-11 min-w-11 items-center justify-center overflow-hidden rounded-full border px-3 py-2.5 text-xs font-bold uppercase tracking-widest transition-[border-color,color,transform] duration-300 hover:scale-105 sm:px-3 sm:py-2 lg:px-4 lg:py-3"
             style={{
               borderColor: signInOutline,
               color: signInFill > 0.45 ? signInForeground : signInOutline,
@@ -228,7 +228,7 @@ export const HeroSection = ({ user, onSignOut }) => {
 
       {/* Centered Brand Content */}
       <div className="relative z-10 flex w-full -translate-y-[5vh] flex-col items-center justify-center px-6 text-center pointer-events-none lg:translate-y-[1.5vh]">
-        <p className="mb-9 rounded-full border border-[#FDF9EC]/70 px-5 py-2.5 font-space text-xs font-bold uppercase leading-none tracking-[.22em] text-[#FDF9EC] sm:px-4 sm:py-2 lg:mb-10 lg:py-3 lg:text-base">
+        <p className="mb-9 rounded-full border border-[#FDF9EC]/70 px-3 py-2.5 font-space text-xs font-bold uppercase leading-none tracking-[.22em] text-[#FDF9EC] sm:px-3 sm:py-2 lg:mb-10 lg:py-3 lg:text-base">
           48-hour game jam
         </p>
         <h1 className="max-w-[94vw] font-chello text-[23vw] leading-[.7] tracking-[-.07em] text-[#FDF9EC] sm:text-[clamp(5.75rem,18vw,14rem)]">

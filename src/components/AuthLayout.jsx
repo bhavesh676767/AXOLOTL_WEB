@@ -88,7 +88,7 @@ export default function AuthLayout({ register = false, profileEdit = false, rede
           </button>
           {children}
           <div className="auth-footer mx-auto mt-5 flex w-full max-w-[38rem] flex-col gap-3 border-t border-[#171a1d]/10 pt-4 text-[#171a1d] sm:flex-row sm:items-center sm:justify-between">
-            <div className="flex min-w-0 items-center gap-3"><span className="font-chello text-3xl leading-none">AXOLOTL</span><span className="relative top-px max-w-[8rem] text-[8px] font-bold uppercase leading-[1.25] tracking-[.1em] text-[#171a1d]/45">Build the unbuildable</span></div>
+            <div className="flex min-w-0 items-center gap-3"><span className="font-malevice text-[26px] font-black leading-none tracking-[-.02em]">AXOLOTL</span><span className="relative top-px max-w-[8rem] text-[8px] font-bold uppercase leading-[1.25] tracking-[.1em] text-[#171a1d]/45">Build the unbuildable</span></div>
             <nav aria-label="Legal" className="flex self-end gap-5 text-[11px] font-semibold text-[#171a1d]/55 sm:self-auto">
               <a href="/privacy.html" className="py-1 hover:text-[#0b807b] hover:underline">Privacy</a>
               <a href="/terms.html" className="py-1 hover:text-[#0b807b] hover:underline">Terms</a>

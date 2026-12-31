@@ -57,8 +57,19 @@
 /* Keep interaction feedback quiet and consistent across the site. */
 button, a, input, textarea, select {
   transition-property: background-color, border-color, color, opacity, box-shadow, transform;
-  transition-duration: 180ms;
+  transition-duration: 220ms;
   transition-timing-function: ease-out;
+}
+
+@media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+  .dashboard-top-grid > section,
+  .dashboard-middle-grid > section,
+  .assembly-capsule {
+    transition: transform 220ms ease-out, filter 220ms ease-out;
+  }
+  .dashboard-top-grid > section:hover,
+  .dashboard-middle-grid > section:hover,
+  .assembly-capsule:hover { transform: translateY(-2px); }
 }
 
 @media (prefers-reduced-motion: reduce) {

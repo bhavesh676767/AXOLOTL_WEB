@@ -6,6 +6,9 @@ export default {
   ],
   theme: {
     extend: {
+      borderWidth: {
+        DEFAULT: '2px',
+      },
       colors: {
         cream: '#FDF9EC',
       },

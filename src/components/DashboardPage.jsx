@@ -221,7 +221,7 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
           <div className="dashboard-top-grid grid gap-4 md:grid-cols-2 xl:grid-cols-3 lg:gap-5">
             <section className="min-h-[185px] rounded-[22px] border-[2px] border-[#171717] bg-[#FFE585] p-7">
               <h2 className="text-[20px] font-semibold">The event</h2>
-              <p className="mt-4 font-malevice font-black text-[clamp(2rem,3vw,2.7rem)] leading-none">48 HOURS.</p>
+              <p className="mt-4 font-malevice font-black text-[clamp(2rem,3vw,2.7rem)] leading-none">12+12 HOURS.</p>
             </section>
             <section className="min-h-[185px] rounded-[22px] border-[2px] border-[#171717] bg-[#F5CBE0] p-7">
               <h2 className="text-[20px] font-semibold">Your profile</h2>

@@ -1,16 +1,18 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Clock3, ExternalLink, ImagePlus, Pencil, UsersRound } from 'lucide-react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { ArrowRight, Check, Clock3, ExternalLink, ImagePlus, Pencil, UsersRound, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
-const BANNER_WIDTH = 1200;
-const BANNER_HEIGHT = 675;
-const MAX_BANNER_BYTES = 2 * 1024 * 1024;
-const confirmed = (payment, admin) => admin || ['paid', 'comped', 'exempt'].includes(payment?.status);
+const categories = ['Action', 'Adventure', 'Arcade', 'Experimental', 'Narrative', 'Puzzle', 'Simulation', 'Strategy', 'Other'];
+const platforms = ['Browser', 'Windows', 'macOS', 'Linux', 'Android', 'iOS', 'Other'];
+const empty = { title: '', short_description: '', description: '', instructions: '', itch_url: '', github_url: '', banner_path: '', screenshots: [], categories: [], tags: [], platforms: [] };
+const box = 'rounded-[22px] border-2 border-[#171717] bg-[#fffaf2] p-5 sm:p-7';
+const input = 'mt-1 block w-full rounded-xl border-2 border-[#171717] bg-white px-4 py-3 text-sm outline-none transition-colors focus:border-[#087b78]';
+const button = 'inline-flex min-h-[44px] items-center justify-center gap-2 rounded-xl border-2 border-[#171717] px-4 py-2 text-sm font-bold transition-colors hover:bg-[#e9e7dc] disabled:cursor-not-allowed disabled:opacity-50';
 const dateInput = (value) => value ? new Date(new Date(value).getTime() - new Date().getTimezoneOffset() * 60000).toISOString().slice(0, 16) : '';
 const toIso = (value) => value ? new Date(value).toISOString() : null;
-const bannerUrl = (path) => supabase.storage.from('game-banners').getPublicUrl(path).data.publicUrl;
-const displayTime = (value) => value ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Not set';
-const getPhase = (schedule) => {
+const when = (value) => value ? new Date(value).toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' }) : 'Not set';
+const mediaUrl = (path) => path ? supabase.storage.from(path.startsWith('legacy:') ? 'game-banners' : 'showdown-media').getPublicUrl(path.replace(/^legacy:/, '')).data.publicUrl : '';
+const phaseOf = (schedule) => {
   const now = Date.now();
   if (!schedule?.submissions_start_at || now < Date.parse(schedule.submissions_start_at)) return 'waiting';
   if (!schedule.submissions_end_at || now < Date.parse(schedule.submissions_end_at)) return 'submissions';
@@ -18,230 +20,312 @@ const getPhase = (schedule) => {
   if (!schedule.voting_end_at || now < Date.parse(schedule.voting_end_at)) return 'voting';
   return 'finished';
 };
+const friendly = (error) => {
+  const message = error?.message || '';
+  if (/confirmed|eligible|account/i.test(message)) return 'Confirm your registration to use this feature.';
+  if (/closed|not open|phase/i.test(message)) return 'This action is outside the Showdown window. Refresh for the latest schedule.';
+  if (/own game|team/i.test(message) && /vote/i.test(message)) return 'You cannot vote for your own game or team.';
+  if (/vote is final/i.test(message)) return 'Your vote is final.';
+  if (/image|media|banner|screenshot/i.test(message)) return 'That image could not be accepted. Try uploading a WebP under 2 MB.';
+  if (/reason/i.test(message)) return 'Write a reason of at least 10 characters.';
+  if (/date|schedule/i.test(message)) return 'Check the schedule times and phase order.';
+  if (/required game details|category and platform/i.test(message)) return 'Complete every required game detail, category, and platform.';
+  return 'Something went wrong. Please retry.';
+};
 
-async function loadShowdown(userId) {
-  const [schedule, teams, memberships, games, vote] = await Promise.all([
-    supabase.from('showdown_schedule').select('*').single(),
-    supabase.from('jam_teams').select('id,name,updated_at'),
-    supabase.from('jam_team_members').select('user_id,team_id,joined_at'),
-    supabase.from('game_submissions').select('*').order('created_at', { ascending: true }).limit(300),
-    supabase.from('showdown_votes').select('game_id').eq('voter_id', userId).maybeSingle(),
-  ]);
-  for (const result of [schedule, teams, memberships, games, vote]) if (result.error) throw new Error('Could not load Showdown. Please retry.');
-  const phase = getPhase(schedule.data);
-  let results = [];
-  if (phase === 'finished') {
-    const result = await supabase.rpc('showdown_results');
-    if (!result.error) results = result.data || [];
-  }
-  return { schedule: schedule.data, teams: teams.data || [], memberships: memberships.data || [], games: games.data || [], vote: vote.data?.game_id || null, results };
+async function snapshot(page, filters) {
+  const { data, error } = await supabase.rpc('showdown_snapshot', {
+    p_offset: page * 24, p_page_size: 24, p_search: filters.search.trim(),
+    p_category: filters.category, p_platform: filters.platform,
+  });
+  if (error) throw error;
+  return data;
 }
 
-function ScheduleControls({ schedule, onSaved }) {
-  const [values, setValues] = useState({ submissions_start_at: '', submissions_end_at: '', voting_start_at: '', voting_end_at: '' });
+function ToggleSet({ label, choices, selected, onChange, max }) {
+  return <fieldset><legend className="text-sm font-bold">{label}</legend><div className="mt-2 flex flex-wrap gap-2">{choices.map((choice) => {
+    const value = choice.toLowerCase();
+    const active = selected.includes(value);
+    return <button key={choice} type="button" aria-pressed={active} disabled={!active && selected.length >= max} onClick={() => onChange(active ? selected.filter((item) => item !== value) : [...selected, value])}
+      className={`${button} min-h-[36px] rounded-full px-3 py-1 text-xs ${active ? 'bg-[#cde6c8]' : 'bg-white'}`}>{choice}</button>;
+  })}</div></fieldset>;
+}
+
+async function convertImage(file, width, height, crop = { zoom: 100, x: 50, y: 50 }) {
+  if (file.size > 2 * 1024 * 1024) throw new Error('Image is over 2 MB. Choose a smaller original file.');
+  const url = URL.createObjectURL(file);
+  try {
+    const image = new Image();
+    await new Promise((resolve, reject) => { image.onload = resolve; image.onerror = reject; image.src = url; });
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const context = canvas.getContext('2d');
+    const scale = Math.max(width / image.width, height / image.height) * crop.zoom / 100;
+    const drawWidth = image.width * scale; const drawHeight = image.height * scale;
+    context.drawImage(image, (width - drawWidth) * crop.x / 100, (height - drawHeight) * crop.y / 100, drawWidth, drawHeight);
+    const blob = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.8));
+    if (!blob || blob.size > 2 * 1024 * 1024) throw new Error('Adjusted image is over 2 MB. Choose a smaller one.');
+    return blob;
+  } finally { URL.revokeObjectURL(url); }
+}
+
+async function uploadImage(file, kind, setProgress, crop) {
+  const { data: { session } } = await supabase.auth.getSession();
+  if (!session?.access_token) throw new Error('Sign in again to upload.');
+  const blob = await convertImage(file, kind === 'cover' ? 1200 : 1280, kind === 'cover' ? 675 : 720, crop);
+  const endpoint = `${import.meta.env.VITE_SUPABASE_URL}/functions/v1/showdown-media?kind=${kind}`;
+  return new Promise((resolve, reject) => {
+    const request = new XMLHttpRequest();
+    request.open('POST', endpoint);
+    request.setRequestHeader('Authorization', `Bearer ${session.access_token}`);
+    request.setRequestHeader('apikey', import.meta.env.VITE_SUPABASE_PUBLISHABLE_KEY);
+    request.setRequestHeader('Content-Type', 'image/webp');
+    request.upload.onprogress = (event) => { if (event.lengthComputable) setProgress(Math.round(event.loaded / event.total * 100)); };
+    request.onload = () => {
+      let result = {};
+      try { result = JSON.parse(request.responseText); } catch { /* handled below */ }
+      if (request.status === 200 && result.path) resolve(result.path);
+      else reject(new Error(result.error || 'Upload failed. Please retry.'));
+    };
+    request.onerror = () => reject(new Error('Upload interrupted. Please retry.'));
+    request.send(blob);
+  });
+}
+
+function GameEditor({ initial, team, userName, onSaved, onEditing }) {
+  const [entry, setEntry] = useState(() => ({ ...empty, ...initial }));
+  const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  useEffect(() => setValues({
-    submissions_start_at: dateInput(schedule?.submissions_start_at),
-    submissions_end_at: dateInput(schedule?.submissions_end_at),
-    voting_start_at: dateInput(schedule?.voting_start_at),
-    voting_end_at: dateInput(schedule?.voting_end_at),
-  }), [schedule]);
-  const save = async (next, overrides = {}) => {
-    setBusy(true); setMessage('');
-    try {
-      const exactOrEdited = (key) => schedule?.[key] && dateInput(schedule[key]) === next[key]
-        ? schedule[key] : toIso(next[key]);
-      const payload = { ...{
-        p_submissions_start_at: exactOrEdited('submissions_start_at'),
-        p_submissions_end_at: exactOrEdited('submissions_end_at'),
-        p_voting_start_at: exactOrEdited('voting_start_at'),
-        p_voting_end_at: exactOrEdited('voting_end_at'),
-      }, ...overrides };
-      const { error } = await supabase.rpc('set_showdown_schedule', payload);
-      if (error) throw new Error(error.message || 'Could not save the schedule.');
-      setValues(next);
-      setMessage('Schedule saved.');
-      onSaved();
-    } catch (failure) { setMessage(failure.message); }
-    finally { setBusy(false); }
-  };
-  const now = () => dateInput(new Date().toISOString());
-  return <section className="rounded-[22px] border-2 border-[#171717] bg-[#f8df71] p-5 sm:p-7">
-    <div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-malevice text-2xl font-black">Showdown controls</h2><span className="rounded-full border border-[#171717] px-3 py-1 text-xs font-bold">Admins</span></div>
-    <p className="mt-2 text-sm">Times use your device’s local timezone. Leaving an end time blank keeps that phase open.</p>
-    <div className="mt-5 grid gap-3 sm:grid-cols-2">{[
-      ['submissions_start_at','Submissions start'],['submissions_end_at','Submissions end'],
-      ['voting_start_at','Voting starts'],['voting_end_at','Voting ends'],
-    ].map(([key,label]) => <label key={key} className="text-sm font-bold">{label}<input type="datetime-local" value={values[key]} onChange={(event) => setValues((old) => ({ ...old, [key]: event.target.value }))} className="mt-1 block w-full rounded-xl border-2 border-[#171717] bg-[#fffaf0] px-3 py-2 text-sm" /></label>)}</div>
-    <div className="mt-5 flex flex-wrap gap-2"><button disabled={busy} onClick={() => save(values)} className="rounded-xl border-2 border-[#171717] bg-[#111317] px-4 py-2.5 text-sm font-bold text-white disabled:opacity-50">Save schedule</button>
-      <button disabled={busy} onClick={() => { const instant = new Date().toISOString(); save({ ...values, submissions_start_at: dateInput(instant), submissions_end_at: '', voting_start_at: '', voting_end_at: '' }, { p_submissions_start_at: instant }); }} className="rounded-xl border-2 border-[#171717] bg-white px-4 py-2.5 text-sm font-bold disabled:opacity-50">Start submissions now</button>
-      <button disabled={busy || !schedule?.submissions_start_at} onClick={() => { const instant = new Date().toISOString(); save({ ...values, submissions_end_at: dateInput(instant), voting_start_at: '', voting_end_at: '' }, { p_submissions_end_at: instant }); }} className="rounded-xl border-2 border-[#171717] bg-white px-4 py-2.5 text-sm font-bold disabled:opacity-50">End submissions now</button>
-      <button disabled={busy || !values.submissions_end_at} onClick={() => { const end = schedule?.submissions_end_at && dateInput(schedule.submissions_end_at) === values.submissions_end_at ? schedule.submissions_end_at : toIso(values.submissions_end_at); save({ ...values, voting_start_at: values.submissions_end_at, voting_end_at: '' }, { p_submissions_end_at: end, p_voting_start_at: end }); }} className="rounded-xl border-2 border-[#171717] bg-white px-4 py-2.5 text-sm font-bold disabled:opacity-50">Vote right after closing</button>
-      <button disabled={busy || !schedule?.submissions_end_at || Date.parse(schedule.submissions_end_at) > Date.now()} onClick={() => { const instant = new Date().toISOString(); save({ ...values, voting_start_at: dateInput(instant), voting_end_at: '' }, { p_voting_start_at: instant }); }} className="rounded-xl border-2 border-[#171717] bg-white px-4 py-2.5 text-sm font-bold disabled:opacity-50">Start voting now</button>
-      <button disabled={busy || !schedule?.voting_start_at} onClick={() => { const instant = new Date().toISOString(); save({ ...values, voting_end_at: dateInput(instant) }, { p_voting_end_at: instant }); }} className="rounded-xl border-2 border-[#171717] bg-white px-4 py-2.5 text-sm font-bold disabled:opacity-50">End voting now</button></div>
-    {message && <p role="status" className="mt-3 text-sm font-semibold">{message}</p>}
-  </section>;
-}
-
-function BannerPicker({ existingPath, onChange }) {
-  const canvas = useRef(null);
-  const [image, setImage] = useState(null);
-  const [zoom, setZoom] = useState(100);
-  const [position, setPosition] = useState({ x: 50, y: 50 });
-  const [error, setError] = useState('');
+  const [progress, setProgress] = useState(0);
+  const [preview, setPreview] = useState(false);
+  const [confirmSubmit, setConfirmSubmit] = useState(false);
+  const [dirty, setDirty] = useState(false);
+  const [coverFile, setCoverFile] = useState(null);
+  const [screenFiles, setScreenFiles] = useState([]);
+  const [tagInput, setTagInput] = useState(initial?.tags?.join(', ') || '');
+  const [coverPreview, setCoverPreview] = useState('');
+  const [crop, setCrop] = useState({ zoom: 100, x: 50, y: 50 });
+  const latest = useRef(entry);
+  useEffect(() => { if (!dirty && initial) setEntry({ ...empty, ...initial }); }, [initial?.updated_at, dirty]);
   useEffect(() => {
-    if (!image || !canvas.current) return;
-    const context = canvas.current.getContext('2d');
-    const scale = Math.max(BANNER_WIDTH / image.width, BANNER_HEIGHT / image.height) * zoom / 100;
-    const width = image.width * scale;
-    const height = image.height * scale;
-    context.clearRect(0, 0, BANNER_WIDTH, BANNER_HEIGHT);
-    context.drawImage(image, (BANNER_WIDTH - width) * position.x / 100, (BANNER_HEIGHT - height) * position.y / 100, width, height);
-    canvas.current.toBlob((blob) => onChange(blob), 'image/webp', .85);
-  }, [image, zoom, position.x, position.y, onChange]);
-  const pick = (file) => {
-    setError('');
-    if (!file) return;
-    if (!file.type.startsWith('image/')) { setError('Choose an image file.'); return; }
-    if (file.size > MAX_BANNER_BYTES) { setError('That banner is over 2 MB. Choose a smaller file.'); return; }
-    const objectUrl = URL.createObjectURL(file);
-    const next = new Image();
-    next.onload = () => { setImage(next); setZoom(100); setPosition({ x: 50, y: 50 }); URL.revokeObjectURL(objectUrl); };
-    next.onerror = () => { setError('Could not open this image.'); URL.revokeObjectURL(objectUrl); };
-    next.src = objectUrl;
-  };
-  return <div><label className="block text-sm font-bold">Game banner <span className="font-normal text-[#59625c]">1200 × 675 pixels · 16:9 · max 2 MB</span></label>
-    <div className="mt-2 overflow-hidden rounded-[18px] border-2 border-[#171717] bg-[#e6e9e4]">
-      <canvas ref={canvas} width={BANNER_WIDTH} height={BANNER_HEIGHT} className={`aspect-video w-full ${image ? 'block' : 'hidden'}`} />
-      {!image && (existingPath ? <img src={bannerUrl(existingPath)} alt="Current game banner" className="aspect-video w-full object-cover" /> : <div className="flex aspect-video items-center justify-center gap-2 text-sm text-[#52615a]"><ImagePlus className="h-6 w-6" /> Choose a banner</div>)}
-    </div>
-    <input type="file" accept="image/*" onChange={(event) => pick(event.target.files?.[0])} className="mt-2 block w-full text-sm file:mr-3 file:rounded-full file:border-2 file:border-[#171717] file:bg-white file:px-4 file:py-2 file:font-bold" />
-    {image && (image.width !== BANNER_WIDTH || image.height !== BANNER_HEIGHT) && <p className="mt-2 text-xs text-[#58645d]">Your image is {image.width} × {image.height}. Adjust the crop below; it will save at 1200 × 675.</p>}
-    {image && <div className="mt-3 grid gap-3 sm:grid-cols-3"><label className="text-xs font-bold">Zoom <input type="range" min="100" max="200" value={zoom} onChange={(event) => setZoom(Number(event.target.value))} className="block w-full accent-[#111317]" /></label><label className="text-xs font-bold">Move left / right <input type="range" min="0" max="100" value={position.x} onChange={(event) => setPosition((old) => ({ ...old, x: Number(event.target.value) }))} className="block w-full accent-[#111317]" /></label><label className="text-xs font-bold">Move up / down <input type="range" min="0" max="100" value={position.y} onChange={(event) => setPosition((old) => ({ ...old, y: Number(event.target.value) }))} className="block w-full accent-[#111317]" /></label></div>}
-    {error && <p role="alert" className="mt-2 text-sm font-semibold text-red-700">{error}</p>}
-  </div>;
-}
-
-function GameForm({ user, profile, team, teammates, game, onSaved, onEditing }) {
-  const [title, setTitle] = useState(game?.title || '');
-  const [description, setDescription] = useState(game?.description || '');
-  const [itchUrl, setItchUrl] = useState(game?.itch_url || '');
-  const [githubUrl, setGithubUrl] = useState(game?.github_url || '');
-  const [bannerBlob, setBannerBlob] = useState(null);
-  const [busy, setBusy] = useState(false);
-  const [message, setMessage] = useState('');
-  useEffect(() => { if (!game) return; setTitle(game.title); setDescription(game.description); setItchUrl(game.itch_url); setGithubUrl(game.github_url); }, [game?.id]);
-  const submit = async (event) => {
-    event.preventDefault(); setBusy(true); setMessage('');
-    let uploadedPath = null;
+    if (!coverFile) { setCoverPreview(''); return undefined; }
+    const url = URL.createObjectURL(coverFile);
+    setCoverPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [coverFile]);
+  useEffect(() => { latest.current = entry; }, [entry]);
+  useEffect(() => {
+    if (!dirty || busy) return undefined;
+    const timer = setTimeout(async () => {
+      const { error } = await supabase.rpc('save_showdown_draft', { p_entry: latest.current });
+      setStatus(error ? 'Draft could not be saved. Retry when connected.' : 'Draft saved');
+    }, 1300);
+    return () => clearTimeout(timer);
+  }, [entry, dirty, busy]);
+  const update = (key, value) => { setEntry((current) => ({ ...current, [key]: value })); setDirty(true); onEditing(true); };
+  const submit = async () => {
+    setConfirmSubmit(false); setBusy(true); setStatus('Uploading images…');
     try {
-      if (!bannerBlob && !game?.banner_path) throw new Error('Add a game banner.');
-      if (bannerBlob) {
-        if (bannerBlob.size > MAX_BANNER_BYTES) throw new Error('The adjusted banner is over 2 MB. Try a smaller image.');
-        uploadedPath = `${user.id}/${crypto.randomUUID()}.webp`;
-        const upload = await supabase.storage.from('game-banners').upload(uploadedPath, bannerBlob, { contentType: 'image/webp', upsert: false });
-        if (upload.error) throw new Error('Could not upload the banner.');
+      let cover = entry.banner_path;
+      if (coverFile) {
+        cover = await uploadImage(coverFile, 'cover', setProgress, crop);
+        setEntry((current) => ({ ...current, banner_path: cover }));
+        setCoverFile(null); setDirty(true);
       }
-      const { error } = await supabase.rpc('save_showdown_game', { p_title: title.trim(), p_description: description.trim(), p_itch_url: itchUrl.trim(), p_github_url: githubUrl.trim(), p_banner_path: uploadedPath || game.banner_path });
-      if (error) throw new Error(error.message || 'Could not submit the game.');
-      setBannerBlob(null); setMessage('Game submitted. Your team can see it now.'); onEditing(false); onSaved();
-    } catch (failure) {
-      if (uploadedPath) await supabase.storage.from('game-banners').remove([uploadedPath]);
-      setMessage(failure.message);
-    } finally { setBusy(false); }
+      if (!cover) throw new Error('Add a cover image.');
+      const screenshots = [...entry.screenshots];
+      for (const file of screenFiles) {
+        const path = await uploadImage(file, 'screenshot', setProgress);
+        screenshots.push(path);
+        setEntry((current) => ({ ...current, screenshots: [...current.screenshots, path] }));
+        setScreenFiles((current) => current.filter((item) => item !== file));
+        setDirty(true);
+      }
+      if (!screenshots.length) throw new Error('Add at least one screenshot.');
+      setStatus('Submitting…');
+      const { error } = await supabase.rpc('submit_showdown_game', { p_entry: { ...entry, banner_path: cover, screenshots } });
+      if (error) throw error;
+      setEntry((current) => ({ ...current, banner_path: cover, screenshots }));
+      setCoverFile(null); setScreenFiles([]); setDirty(false); onEditing(false);
+      setStatus('Submitted. Your team can now see the entry.');
+      await onSaved();
+    } catch (error) { setStatus(error.message?.startsWith('Image is over') || error.message?.startsWith('Add ') ? error.message : friendly(error)); }
+    finally { setBusy(false); setProgress(0); }
   };
-  const field = 'mt-1 block w-full rounded-xl border-2 border-[#171717] bg-white px-4 py-3 text-sm outline-none transition focus:border-[#087b78]';
-  return <section className="rounded-[22px] border-2 border-[#171717] bg-[#f8f4eb] p-5 sm:p-7"><h2 className="font-malevice text-2xl font-black">{game ? 'Edit your game' : 'Submit your game'}</h2>
-    <p className="mt-2 text-sm">{team ? <><strong>{team.name}</strong> · {teammates.map((person) => person.full_name).join(', ')}</> : 'Solo entry'} · Submitting as {profile.full_name}</p>
-    <form onSubmit={submit} onChange={() => onEditing(true)} className="mt-5 grid gap-4">
-      <label className="text-sm font-bold">Game name<input required maxLength={100} minLength={2} value={title} onChange={(event) => setTitle(event.target.value)} className={field} /></label>
-      <label className="text-sm font-bold">Game description<textarea required minLength={20} maxLength={2000} rows={4} value={description} onChange={(event) => setDescription(event.target.value)} className={field} /><span className="block text-right text-xs font-normal text-[#65716a]">{description.length}/2000</span></label>
-      <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-bold">itch.io game link<input required type="url" placeholder="https://yourname.itch.io/your-game" value={itchUrl} onChange={(event) => setItchUrl(event.target.value)} className={field} /></label><label className="text-sm font-bold">GitHub repository<input required type="url" placeholder="https://github.com/you/repo" value={githubUrl} onChange={(event) => setGithubUrl(event.target.value)} className={field} /></label></div>
-      <BannerPicker existingPath={game?.banner_path} onChange={setBannerBlob} />
-      <button disabled={busy} className="inline-flex min-h-[48px] items-center justify-center gap-2 rounded-xl border-2 border-[#171717] bg-[#111317] px-5 text-sm font-bold text-white transition hover:-translate-y-0.5 disabled:opacity-50">{busy ? 'Saving…' : game ? 'Save game' : 'Submit game'} <ArrowRight className="h-4 w-4" /></button>
-    </form>{message && <p role="status" className="mt-3 text-sm font-semibold">{message}</p>}
+  const imagePick = (file, kind) => {
+    if (!file) return;
+    if (!file.type.startsWith('image/')) { setStatus('Choose an image file.'); return; }
+    if (file.size > 2 * 1024 * 1024) { setStatus('Image is over 2 MB. Choose a smaller original file.'); return; }
+    if (kind === 'cover') setCoverFile(file);
+    else if (screenFiles.length + entry.screenshots.length < 4) setScreenFiles((old) => [...old, file]);
+    else { setStatus('Use up to four screenshots.'); return; }
+    setDirty(true); onEditing(true);
+  };
+  return <section className={box}><div className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-malevice text-2xl font-black">{initial?.id ? 'Update your entry' : 'Submit your game'}</h2><span className="text-xs font-semibold text-[#55645c]" role="status">{status}</span></div>
+    <p className="mt-2 text-sm">{team ? <><strong>{team.name}</strong> · {team.members.map((member) => member.name).join(', ')}</> : 'Solo entry'} · Submitting as {userName}</p>
+    {initial?.updated_by_name && <p className="mt-1 text-xs text-[#516257]">Last edited by {initial.updated_by_name} · {when(initial.updated_at)}</p>}
+    <form onSubmit={(event) => { event.preventDefault(); setConfirmSubmit(true); }} className="mt-5 grid gap-4">
+      <label className="text-sm font-bold">Game name<input required minLength={2} maxLength={100} value={entry.title} onChange={(e) => update('title', e.target.value)} className={input} /></label>
+      <label className="text-sm font-bold">Short description <span className="font-normal">(20–180 characters)</span><input required minLength={20} maxLength={180} value={entry.short_description} onChange={(e) => update('short_description', e.target.value)} className={input} /></label>
+      <label className="text-sm font-bold">Game description<textarea required minLength={20} maxLength={2000} rows={5} value={entry.description} onChange={(e) => update('description', e.target.value)} className={input} /></label>
+      <label className="text-sm font-bold">How to play<textarea required minLength={10} maxLength={1000} rows={3} value={entry.instructions} onChange={(e) => update('instructions', e.target.value)} className={input} /></label>
+      <div className="grid gap-4 sm:grid-cols-2"><label className="text-sm font-bold">itch.io game link<input required type="url" placeholder="https://yourname.itch.io/game" value={entry.itch_url} onChange={(e) => update('itch_url', e.target.value)} className={input} /></label><label className="text-sm font-bold">GitHub repository<input required type="url" placeholder="https://github.com/you/repo" value={entry.github_url} onChange={(e) => update('github_url', e.target.value)} className={input} /></label></div>
+      <ToggleSet label="Categories · choose up to 3" choices={categories} selected={entry.categories} onChange={(value) => update('categories', value)} max={3} />
+      <ToggleSet label="Platforms · choose up to 5" choices={platforms} selected={entry.platforms} onChange={(value) => update('platforms', value)} max={5} />
+      <label className="text-sm font-bold">Tags <span className="font-normal">(comma separated, up to six)</span><input value={tagInput} onChange={(e) => { setTagInput(e.target.value); update('tags', e.target.value.split(',').map((tag) => tag.trim()).filter(Boolean).slice(0, 6)); }} className={input} /></label>
+      <div><label className="block text-sm font-bold">Cover image · 1200 × 675 · max 2 MB</label><p className="text-xs text-[#5e6b61]">Adjust the crop before submitting.</p><input type="file" accept="image/*" onChange={(e) => imagePick(e.target.files?.[0], 'cover')} className="mt-2 block w-full text-sm" />{(coverPreview || entry.banner_path) && <div className="mt-2 aspect-video w-full max-w-sm overflow-hidden rounded-xl border-2 border-[#171717]"><img src={coverPreview || mediaUrl(entry.banner_path)} alt="Cover preview" style={{ objectPosition: `${crop.x}% ${crop.y}%`, transform: `scale(${crop.zoom / 100})` }} className="h-full w-full object-cover" /></div>}{coverFile && <div className="mt-3 grid gap-2 sm:grid-cols-3">{[['zoom', 'Zoom', 100, 200], ['x', 'Left / right', 0, 100], ['y', 'Up / down', 0, 100]].map(([key, label, min, max]) => <label key={key} className="text-xs font-bold">{label}<input type="range" min={min} max={max} value={crop[key]} onChange={(e) => setCrop((old) => ({ ...old, [key]: Number(e.target.value) }))} className="block w-full" /></label>)}</div>}</div>
+      <div><label className="block text-sm font-bold">Screenshots · 1–4 · max 2 MB each</label><input type="file" accept="image/*" multiple onChange={(e) => {
+        const files = Array.from(e.target.files || []);
+        if (files.some((file) => !file.type.startsWith('image/') || file.size > 2 * 1024 * 1024)) { setStatus('Choose images under 2 MB each.'); return; }
+        const remaining = 4 - entry.screenshots.length - screenFiles.length;
+        if (files.length > remaining) { setStatus(`Choose up to ${remaining} more screenshots.`); return; }
+        setScreenFiles((old) => [...old, ...files]); setDirty(true); onEditing(true);
+      }} className="mt-2 block w-full text-sm" /><p className="mt-1 text-xs">{entry.screenshots.length + screenFiles.length}/4 chosen</p><div className="mt-2 flex flex-wrap gap-2">{entry.screenshots.map((path) => <div key={path} className="relative"><img src={mediaUrl(path)} alt="Game screenshot" className="h-20 w-32 rounded-lg border border-[#171717] object-cover" /><button type="button" aria-label="Remove screenshot" onClick={() => update('screenshots', entry.screenshots.filter((item) => item !== path))} className="absolute right-1 top-1 rounded-full bg-white p-1"><X className="h-3 w-3" /></button></div>)}</div></div>
+      {busy && <p role="status" className="text-sm font-semibold">Upload {progress}%</p>}
+      <div className="flex flex-wrap gap-2"><button type="button" onClick={() => setPreview(true)} className={`${button} bg-white`}>Preview</button><button disabled={busy} className={`${button} flex-1 bg-[#111317] text-white hover:bg-[#303438]`}>{busy ? 'Working…' : initial?.id ? 'Save entry' : 'Submit game'} <ArrowRight className="h-4 w-4" /></button></div>
+    </form>
+    {confirmSubmit && <div role="dialog" aria-modal="true" aria-labelledby="submit-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4"><div className={`${box} w-full max-w-md`}><h3 id="submit-title" className="font-malevice text-2xl font-black">{initial?.id ? 'Save this entry?' : 'Submit this game?'}</h3><p className="mt-2 text-sm">{team ? `This entry belongs to ${team.name}.` : 'This is your solo entry.'} You can edit it until submissions close.</p><div className="mt-5 flex gap-2"><button onClick={() => setConfirmSubmit(false)} className={`${button} flex-1 bg-white`}>Keep editing</button><button onClick={submit} className={`${button} flex-1 bg-[#111317] text-white hover:bg-[#303438]`}>Confirm</button></div></div></div>}
+    {preview && <div role="dialog" aria-modal="true" aria-label="Game preview" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4"><div className={`${box} max-h-[90vh] w-full max-w-xl overflow-y-auto`}><button onClick={() => setPreview(false)} className="float-right" aria-label="Close preview"><X /></button><h3 className="font-malevice text-3xl font-black">{entry.title || 'Untitled game'}</h3><p className="mt-3 text-sm">{entry.short_description}</p><p className="mt-3 whitespace-pre-wrap text-sm">{entry.description}</p><p className="mt-3 text-sm font-bold">How to play</p><p className="whitespace-pre-wrap text-sm">{entry.instructions}</p></div></div>}
   </section>;
 }
 
-export default function ShowdownPage({ user, profile, payment, members }) {
+function AdminPanel({ schedule, refresh }) {
+  const [times, setTimes] = useState({ submissions_start_at: '', submissions_end_at: '', voting_start_at: '', voting_end_at: '' });
+  const [reason, setReason] = useState('');
+  const [overview, setOverview] = useState(null);
+  const [status, setStatus] = useState('');
+  const [busy, setBusy] = useState(false);
+  useEffect(() => setTimes(Object.fromEntries(['submissions_start_at', 'submissions_end_at', 'voting_start_at', 'voting_end_at'].map((key) => [key, dateInput(schedule?.[key])]))), [schedule]);
+  const loadAdmin = useCallback(async () => { const { data, error } = await supabase.rpc('showdown_admin_overview'); if (!error) setOverview(data); }, []);
+  useEffect(() => { loadAdmin(); }, [loadAdmin]);
+  const run = async (action, args, success) => {
+    if (!reason.trim()) { setStatus('Add a reason for the audit log.'); return; }
+    setBusy(true); setStatus('');
+    const { error } = await supabase.rpc(action, args);
+    setStatus(error ? friendly(error) : success);
+    if (!error) { setReason(''); await Promise.all([refresh(), loadAdmin()]); }
+    setBusy(false);
+  };
+  const scheduleSave = (newTimes, overrides = {}) => {
+    const payload = Object.fromEntries(Object.entries(newTimes).map(([key, value]) => [`p_${key}`, schedule?.[key] && dateInput(schedule[key]) === value ? schedule[key] : toIso(value)]));
+    run('manage_showdown_schedule', { ...payload, ...overrides, p_reason: reason.trim() }, 'Schedule saved.');
+  };
+  const instant = () => new Date().toISOString();
+  const exportSummary = () => {
+    const safe = (value) => `"${String(value ?? '').replace(/^[=+@-]/, "'$&").replaceAll('"', '""')}"`;
+    const lines = [['Game', 'Team', 'Submitted by', 'Status', 'Votes', 'Submitted at'].join(',')];
+    (overview?.games || []).forEach((game) => lines.push([game.title, game.team_name, game.submitted_by, game.status, game.votes, game.submitted_at].map(safe).join(',')));
+    const link = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([lines.join('\r\n')], { type: 'text/csv;charset=utf-8' }));
+    link.href = url; link.download = 'showdown-summary.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+  return <section className={`${box} bg-[#f9e68b]`}><h2 className="font-malevice text-2xl font-black">Showdown controls</h2><p className="mt-1 text-xs">Local times. Blank end time keeps the phase open. Changes are logged.</p>
+    <div className="mt-4 grid gap-3 sm:grid-cols-2">{[['submissions_start_at', 'Submissions start'], ['submissions_end_at', 'Submissions end'], ['voting_start_at', 'Voting start'], ['voting_end_at', 'Voting end']].map(([key, label]) => <label key={key} className="text-sm font-bold">{label}<input type="datetime-local" value={times[key]} onChange={(e) => setTimes((old) => ({ ...old, [key]: e.target.value }))} className={input} /></label>)}</div>
+    <label className="mt-4 block text-sm font-bold">Reason for change<input value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} className={input} placeholder="For the audit log" /></label>
+    <div className="mt-4 flex flex-wrap gap-2"><button disabled={busy} onClick={() => scheduleSave(times)} className={`${button} bg-[#111317] text-white hover:bg-[#303438]`}>Save times</button>
+      <button disabled={busy} onClick={() => { const now = instant(); scheduleSave({ ...times, submissions_start_at: dateInput(now), submissions_end_at: '', voting_start_at: '', voting_end_at: '' }, { p_submissions_start_at: now }); }} className={`${button} bg-white`}>Open submissions now</button>
+      <button disabled={busy || !schedule?.submissions_start_at} onClick={() => { const now = instant(); scheduleSave({ ...times, submissions_end_at: dateInput(now), voting_start_at: '', voting_end_at: '' }, { p_submissions_end_at: now }); }} className={`${button} bg-white`}>Close submissions now</button>
+      <button disabled={busy || !times.submissions_end_at} onClick={() => { const end = toIso(times.submissions_end_at); scheduleSave({ ...times, voting_start_at: times.submissions_end_at }, { p_submissions_end_at: end, p_voting_start_at: end }); }} className={`${button} bg-white`}>Vote right after closing</button>
+      <button disabled={busy || !schedule?.submissions_end_at || Date.parse(schedule.submissions_end_at) > Date.now()} onClick={() => { const now = instant(); scheduleSave({ ...times, voting_start_at: dateInput(now) }, { p_voting_start_at: now }); }} className={`${button} bg-white`}>Open voting now</button>
+      <button disabled={busy || !schedule?.voting_start_at} onClick={() => { const now = instant(); scheduleSave({ ...times, voting_end_at: dateInput(now) }, { p_voting_end_at: now }); }} className={`${button} bg-white`}>Close voting now</button>
+      <button disabled={busy || !schedule?.voting_end_at || Date.parse(schedule.voting_end_at) > Date.now() || schedule.results_published_at} onClick={() => run('publish_showdown_results', { p_reason: reason.trim() }, 'Results published.')} className={`${button} bg-[#d6e8c4]`}>Publish results</button></div>
+    {status && <p role="status" className="mt-3 text-sm font-semibold">{status}</p>}
+    {overview && <div className="mt-6 border-t-2 border-[#171717] pt-4"><div className="flex flex-wrap items-center justify-between gap-2"><h3 className="font-malevice text-xl font-black">Review</h3><button onClick={exportSummary} className={`${button} bg-white`}>Export summary CSV</button></div><p className="mt-1 text-xs">{overview.games?.length || 0} entries · {overview.reports?.length || 0} reports · {overview.audit?.length || 0} logged actions</p>
+      <div className="mt-3 grid gap-2">{(overview.games || []).map((game) => <div key={game.id} className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-[#171717] bg-white p-3 text-sm"><span><strong>{game.title}</strong> · {game.status}</span><div className="flex gap-2"><button disabled={busy || game.status === 'active'} onClick={() => run('moderate_showdown', { p_action: 'reinstate', p_target: game.id, p_reason: reason.trim() }, 'Entry restored.')} className={`${button} min-h-[36px]`}>Restore</button><button disabled={busy || game.status !== 'active'} onClick={() => run('moderate_showdown', { p_action: 'disqualify', p_target: game.id, p_reason: reason.trim() }, 'Entry hidden.')} className={`${button} min-h-[36px]`}>Disqualify</button></div></div>)}</div>
+      {(overview.reports || []).length > 0 && <details className="mt-3 text-sm"><summary className="cursor-pointer font-bold">Reports</summary>{overview.reports.map((report) => <div key={report.id} className="mt-2 rounded-xl border border-[#171717] bg-white p-3"><p>{report.reason}</p><p className="text-xs">{report.game_title} · {report.status}</p><button disabled={busy || report.status !== 'open'} onClick={() => run('moderate_showdown', { p_action: 'resolve_report', p_target: report.id, p_reason: reason.trim() }, 'Report resolved.')} className={`${button} mt-2 min-h-[36px]`}>Resolve</button></div>)}</details>}
+      <details className="mt-3 text-sm"><summary className="cursor-pointer font-bold">Audit history</summary>{(overview.audit || []).map((item) => <p key={item.id} className="mt-2 border-b border-[#171717]/25 pb-2">{item.action} · {item.reason} · {when(item.created_at)}</p>)}</details>
+    </div>}
+  </section>;
+}
+
+function GameCard({ game, phase, mine, voted, eligible, resultsPublished, onVote, onReport, busy }) {
+  const [open, setOpen] = useState(false);
+  return <article className="min-w-0 overflow-hidden rounded-[22px] border-2 border-[#171717] bg-white transition-transform duration-200 hover:-translate-y-0.5"><img src={mediaUrl(game.banner_path)} alt={`${game.title} cover`} className="aspect-video w-full object-cover" loading="lazy" />
+    <div className="p-5"><div className="flex items-start justify-between gap-2"><h3 className="break-words font-malevice text-2xl font-black leading-tight">{game.title}</h3>{voted && <Check aria-label="Your vote" className="h-5 w-5 shrink-0 text-[#087b78]" />}</div>
+      <p className="mt-1 text-xs font-bold text-[#526258]">{game.team_name || 'Solo'} · {game.contributors?.join(', ')}</p><p className="mt-3 break-words text-sm leading-6">{game.short_description}</p>
+      <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-2 text-xs font-bold underline">{open ? 'Less detail' : 'More detail'}</button>
+      {open && <div className="mt-3 grid gap-3 text-sm"><p className="whitespace-pre-wrap break-words">{game.description}</p><div><strong>How to play</strong><p className="whitespace-pre-wrap break-words">{game.instructions}</p></div><p>{game.categories?.join(' · ')} · {game.platforms?.join(' · ')}</p><div className="grid grid-cols-2 gap-2">{game.screenshots?.map((path) => <img key={path} src={mediaUrl(path)} alt={`${game.title} screenshot`} loading="lazy" className="aspect-video w-full rounded-lg object-cover" />)}</div></div>}
+      <div className="mt-4 flex flex-wrap gap-3"><a href={game.itch_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-bold underline">Play <ExternalLink className="h-4 w-4" /></a><a href={game.github_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-bold underline">GitHub <ExternalLink className="h-4 w-4" /></a><button onClick={() => onReport(game.id)} className="text-xs underline">Report</button></div>
+      <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#d8ddd8] pt-4"><span className="text-xs text-[#536157]">Submitted {when(game.created_at)} by {game.submitted_by}</span>{resultsPublished && <strong className="text-sm">{game.votes} {Number(game.votes) === 1 ? 'vote' : 'votes'}</strong>}{phase === 'voting' && <button disabled={busy || Boolean(voted) || mine || !eligible} onClick={() => onVote(game)} className={`${button} min-h-[36px] rounded-full bg-[#111317] text-xs text-white hover:bg-[#303438]`}>{voted ? 'Your vote' : mine ? 'Your game' : 'Vote'}</button>}</div>
+    </div>
+  </article>;
+}
+
+export default function ShowdownPage({ user, profile }) {
   const [data, setData] = useState(null);
   const [error, setError] = useState('');
-  const [clock, setClock] = useState(Date.now());
+  const [now, setNow] = useState(Date.now());
+  const [page, setPage] = useState(0);
+  const [filters, setFilters] = useState({ search: '', category: '', platform: '' });
+  const [search, setSearch] = useState('');
   const [teamName, setTeamName] = useState('');
   const [renaming, setRenaming] = useState(false);
   const [editing, setEditing] = useState(false);
-  const [activeEditors, setActiveEditors] = useState([]);
-  const [busyVote, setBusyVote] = useState('');
-  const refresh = async () => { try { setData(await loadShowdown(user.id)); setError(''); } catch (failure) { setError(failure.message); } };
+  const [editors, setEditors] = useState([]);
+  const [voteTarget, setVoteTarget] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [message, setMessage] = useState('');
+  const refresh = useCallback(async () => {
+    try { setData(await snapshot(page, filters)); setError(''); }
+    catch (failure) { setError(friendly(failure)); }
+  }, [page, filters]);
+  useEffect(() => { refresh(); }, [refresh]);
   useEffect(() => {
-    refresh();
-    const phaseClock = setInterval(() => setClock(Date.now()), 15_000);
-    const fallbackRefresh = setInterval(refresh, 5 * 60_000);
-    return () => { clearInterval(phaseClock); clearInterval(fallbackRefresh); };
-  }, [user.id]);
+    const timer = setInterval(() => setNow(Date.now()), 1000);
+    const poll = setInterval(refresh, 30_000);
+    return () => { clearInterval(timer); clearInterval(poll); };
+  }, [refresh]);
+  useEffect(() => { setTeamName(data?.my_team?.name || ''); }, [data?.my_team?.name]);
   useEffect(() => {
-    const channel = supabase.channel('showdown-updates')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'game_submissions' }, (payload) => setData((old) => {
-        if (!old) return old;
-        const games = old.games.filter((game) => game.id !== (payload.new?.id || payload.old?.id));
-        if (payload.new?.id) games.push(payload.new);
-        games.sort((a, b) => Date.parse(a.created_at) - Date.parse(b.created_at));
-        return { ...old, games };
-      }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'showdown_schedule' }, (payload) => {
-        if (payload.new?.id) setData((old) => old ? { ...old, schedule: payload.new } : old);
-      })
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'jam_teams' }, (payload) => setData((old) => {
-        if (!old) return old;
-        const teams = old.teams.filter((team) => team.id !== (payload.new?.id || payload.old?.id));
-        if (payload.new?.id) teams.push(payload.new);
-        return { ...old, teams };
-      }))
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'jam_team_members' }, (payload) => setData((old) => {
-        if (!old) return old;
-        const memberships = old.memberships.filter((member) => member.user_id !== (payload.new?.user_id || payload.old?.user_id));
-        if (payload.new?.user_id) memberships.push(payload.new);
-        return { ...old, memberships };
-      })).subscribe();
+    if (!data?.my_team?.id) return undefined;
+    const channel = supabase.channel(`showdown-team-${data.my_team.id}`, { config: { presence: { key: user.id } } });
+    channel.on('presence', { event: 'sync' }, () => setEditors(Object.entries(channel.presenceState())
+      .filter(([id, states]) => id !== user.id && states.some((state) => state.editing))
+      .map(([, states]) => states[0]?.name || 'A teammate'))).subscribe((state) => {
+      if (state === 'SUBSCRIBED') channel.track({ editing, name: profile.full_name });
+    });
     return () => { supabase.removeChannel(channel); };
-  }, [user.id]);
-  const myMembership = data?.memberships.find((row) => row.user_id === user.id);
-  const myTeam = data?.teams.find((row) => row.id === myMembership?.team_id);
-  const teammates = data?.memberships.filter((row) => row.team_id === myTeam?.id).map((row) => members.find((member) => member.id === row.user_id) || { id: row.user_id, full_name: 'Builder' }) || [];
-  const myGame = data?.games.find((game) => myTeam ? game.team_id === myTeam.id : !game.team_id && game.submitter_id === user.id);
-  const phase = useMemo(() => { void clock; return getPhase(data?.schedule); }, [data?.schedule, clock]);
-  useEffect(() => { if (phase === 'finished' && data?.games.length && !data.results.length) refresh(); }, [phase]);
-  useEffect(() => { setTeamName(myTeam?.name || ''); }, [myTeam?.id, myTeam?.name]);
-  useEffect(() => {
-    if (!myTeam) return undefined;
-    const channel = supabase.channel(`showdown-team-${myTeam.id}`, { config: { presence: { key: user.id } } });
-    channel.on('presence', { event: 'sync' }, () => setActiveEditors(Object.entries(channel.presenceState()).filter(([id, states]) => id !== user.id && states.some((state) => state.editing)).map(([, states]) => states[0]?.name || 'A teammate')))
-      .subscribe((status) => { if (status === 'SUBSCRIBED') channel.track({ editing, name: profile.full_name }); });
-    return () => { supabase.removeChannel(channel); };
-  }, [myTeam?.id, user.id, editing, profile.full_name]);
-  const rename = async (event) => { event.preventDefault(); const { error: failure } = await supabase.rpc('rename_jam_team', { p_team_id: myTeam.id, p_name: teamName.trim() }); if (failure) setError(failure.message); else { setRenaming(false); refresh(); } };
-  const vote = async (gameId) => { setBusyVote(gameId); setError(''); const result = await supabase.rpc('cast_showdown_vote', { p_game_id: gameId }); if (result.error) setError(result.error.message); else await refresh(); setBusyVote(''); };
-  const names = (game) => game.team_id ? data.memberships.filter((row) => row.team_id === game.team_id).map((row) => members.find((person) => person.id === row.user_id)?.full_name || 'Builder').join(', ') : members.find((person) => person.id === game.submitter_id)?.full_name || 'Builder';
-  const phaseLabel = { waiting: 'Coming soon', submissions: 'Submissions open', between: 'Submissions closed', voting: 'Voting open', finished: 'Results' }[phase];
-  if (!data) return <div className="mt-7 rounded-[22px] border-2 border-[#171717] bg-white p-6 text-sm">{error ? <><p role="alert">{error}</p><button onClick={refresh} className="mt-3 font-bold underline">Retry</button></> : 'Loading Showdown…'}</div>;
+  }, [data?.my_team?.id, user.id, profile.full_name, editing]);
+  const phase = useMemo(() => { void now; return phaseOf(data?.schedule); }, [data?.schedule, now]);
+  const deadline = phase === 'submissions' ? data?.schedule?.submissions_end_at : phase === 'between' ? data?.schedule?.voting_start_at : phase === 'voting' ? data?.schedule?.voting_end_at : null;
+  const remaining = deadline ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000)) : null;
+  const countdown = remaining === null ? '' : `${Math.floor(remaining / 86400)}d ${Math.floor(remaining % 86400 / 3600)}h ${Math.floor(remaining % 3600 / 60)}m ${remaining % 60}s`;
+  const vote = async () => {
+    if (!voteTarget) return;
+    setBusy(true); setMessage('');
+    const { error: failure } = await supabase.rpc('cast_showdown_vote', { p_game_id: voteTarget.id });
+    setMessage(failure ? friendly(failure) : 'Your vote was recorded. It cannot be changed.');
+    setVoteTarget(null); setBusy(false); if (!failure) refresh();
+  };
+  const report = async (gameId) => {
+    const reason = window.prompt('Why should this entry be reviewed? (10–500 characters)');
+    if (!reason) return;
+    const { error: failure } = await supabase.rpc('report_showdown_game', { p_game_id: gameId, p_reason: reason.trim() });
+    setMessage(failure ? friendly(failure) : 'Report sent to the Showdown admins.');
+  };
+  const rename = async (event) => {
+    event.preventDefault();
+    const { error: failure } = await supabase.rpc('rename_jam_team', { p_team_id: data.my_team.id, p_name: teamName.trim() });
+    setMessage(failure ? friendly(failure) : 'Team name updated.');
+    if (!failure) { setRenaming(false); refresh(); }
+  };
+  if (!data) return <div className={`${box} mt-7 text-sm`}>{error ? <><p role="alert">{error}</p><button onClick={refresh} className="mt-3 font-bold underline">Retry</button></> : 'Loading Showdown…'}</div>;
+  const myEntry = data.my_game || data.my_draft;
   return <div className="mt-7 grid min-w-0 gap-5">
-    {profile.is_admin && <ScheduleControls schedule={data?.schedule} onSaved={refresh} />}
-    <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-malevice text-3xl font-black">THE SHOWDOWN.</h2><p className="mt-1 text-sm text-[#57645c]">Build it. Put it out there. Pick a favourite.</p></div><span className="rounded-full border-2 border-[#171717] bg-white px-4 py-2 text-xs font-bold">{phaseLabel || 'Loading…'}</span></div>
-    {data?.schedule?.submissions_end_at && phase === 'submissions' && <p className="inline-flex items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4" /> Submissions close {displayTime(data.schedule.submissions_end_at)}</p>}
-    {data?.schedule?.voting_start_at && phase === 'between' && <p className="inline-flex items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4" /> Voting starts {displayTime(data.schedule.voting_start_at)}</p>}
-    {error && <p role="alert" className="rounded-xl border border-red-600 bg-red-50 p-4 text-sm font-semibold text-red-700">{error}</p>}
-    {myTeam && <section className="rounded-[22px] border-2 border-[#171717] bg-[#d6e8c4] p-5 sm:p-6"><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="flex items-center gap-2 text-sm font-semibold"><UsersRound className="h-4 w-4" /> Your team</p>{renaming ? <form onSubmit={rename} className="mt-2 flex gap-2"><input value={teamName} minLength={2} maxLength={60} onChange={(event) => setTeamName(event.target.value)} className="min-w-0 rounded-lg border-2 border-[#171717] bg-white px-3 py-2 text-sm" /><button className="rounded-lg border-2 border-[#171717] bg-[#111317] px-3 text-sm font-bold text-white">Save</button></form> : <h3 className="mt-1 font-malevice text-2xl font-black">{myTeam.name}</h3>}</div><button type="button" onClick={() => setRenaming(!renaming)} className="inline-flex items-center gap-2 rounded-full border-2 border-[#171717] bg-white px-3 py-2 text-xs font-bold"><Pencil className="h-3.5 w-3.5" /> {renaming ? 'Cancel' : 'Edit name'}</button></div><p className="mt-2 text-sm">{teammates.map((person) => person.full_name).join(' · ')}</p>{activeEditors.length > 0 && <p className="mt-3 text-xs font-bold text-[#116d55]">{activeEditors.join(', ')} {activeEditors.length === 1 ? 'is' : 'are'} preparing the team game now</p>}</section>}
-    {phase === 'submissions' && (confirmed(payment, profile.is_admin) ? <GameForm user={user} profile={profile} team={myTeam} teammates={teammates} game={myGame} onSaved={refresh} onEditing={setEditing} /> : <div className="rounded-[22px] border-2 border-[#171717] bg-[#e2e2e2] p-6 text-sm">Confirm your registration to submit a game. You can still explore entries below.</div>)}
-    {phase === 'waiting' && <p className="rounded-[22px] border-2 border-[#171717] bg-white p-6 text-sm">Submissions have not started yet.</p>}
-    {phase === 'between' && <p className="rounded-[22px] border-2 border-[#171717] bg-white p-6 text-sm">Submissions are closed. Voting will open soon.</p>}
-    <section><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-malevice text-2xl font-black">Games</h2><span className="text-sm font-semibold">{data?.games.length || 0} entries · earliest first</span></div>
-      {!data ? <p className="text-sm">Loading games…</p> : data.games.length === 0 ? <p className="rounded-[22px] border-2 border-[#171717] bg-white p-8 text-sm">No games submitted yet.</p> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.games.map((game) => {
-        const own = game.submitter_id === user.id || (game.team_id && game.team_id === myTeam?.id);
-        const team = data.teams.find((item) => item.id === game.team_id);
-        const count = data.results.find((item) => item.game_id === game.id)?.votes || 0;
-        return <article key={game.id} className="min-w-0 overflow-hidden rounded-[22px] border-2 border-[#171717] bg-white transition-transform duration-200 hover:-translate-y-0.5"><img src={bannerUrl(game.banner_path)} alt={`${game.title} banner`} className="aspect-video w-full object-cover" loading="lazy" /><div className="p-5"><div className="flex items-start justify-between gap-2"><h3 className="break-words font-malevice text-2xl font-black leading-tight">{game.title}</h3>{data.vote === game.id && <Check className="h-5 w-5 shrink-0 text-[#087b78]" />}</div><p className="mt-1 text-xs font-bold text-[#607067]">{team?.name || 'Solo'} · {names(game)}</p><p className="mt-3 whitespace-pre-wrap break-words text-sm leading-6">{game.description}</p><div className="mt-4 flex flex-wrap gap-3"><a href={game.itch_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-bold underline">Play on itch.io <ExternalLink className="h-3.5 w-3.5" /></a><a href={game.github_url} target="_blank" rel="noopener noreferrer" className="inline-flex items-center gap-1 text-sm font-bold underline">GitHub <ExternalLink className="h-3.5 w-3.5" /></a></div><div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-[#d8ddd8] pt-4"><span className="text-xs text-[#66736b]">Submitted {displayTime(game.created_at)} by {members.find((person) => person.id === game.submitter_id)?.full_name || 'Builder'}</span>{phase === 'finished' && <span className="font-bold">{count} {Number(count) === 1 ? 'vote' : 'votes'}</span>}{phase === 'voting' && <button disabled={Boolean(data.vote) || own || !confirmed(payment, profile.is_admin) || Boolean(busyVote)} onClick={() => vote(game.id)} className="rounded-full border-2 border-[#171717] bg-[#111317] px-4 py-2 text-xs font-bold text-white disabled:cursor-not-allowed disabled:opacity-45">{data.vote === game.id ? 'Your vote' : own ? 'Your game' : 'Vote for game'}</button>}</div></div></article>;
-      })}</div>}</section>
-    {phase === 'voting' && !confirmed(payment, profile.is_admin) && <p className="text-sm text-[#66736b]">Confirm your registration to vote.</p>}
+    {profile.is_admin && <AdminPanel schedule={data.schedule} refresh={refresh} />}
+    <header className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-malevice text-3xl font-black">THE SHOWDOWN.</h2><span className="rounded-full border-2 border-[#171717] bg-white px-4 py-2 text-xs font-bold">{{ waiting: 'Coming soon', submissions: 'Submissions open', between: 'Voting coming soon', voting: 'Voting open', finished: data.results_published ? 'Results published' : 'Voting closed' }[phase]}</span></header>
+    {deadline && <p className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4" /> {phase === 'submissions' ? 'Submissions close' : phase === 'between' ? 'Voting starts' : 'Voting closes'} {when(deadline)} · {countdown}</p>}
+    {error && <p role="alert" className="rounded-xl border-2 border-red-600 bg-red-50 p-3 text-sm">{error}</p>}{message && <p role="status" className="rounded-xl border border-[#171717] bg-white p-3 text-sm">{message}</p>}
+    {data.my_team && <section className={`${box} bg-[#d6e8c4]`}><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="flex items-center gap-2 text-sm font-semibold"><UsersRound className="h-4 w-4" /> Your team</p>{renaming ? <form onSubmit={rename} className="mt-2 flex gap-2"><input required minLength={2} maxLength={60} value={teamName} onChange={(e) => setTeamName(e.target.value)} className="min-w-0 rounded-lg border-2 border-[#171717] bg-white px-3 py-2 text-sm" /><button className={`${button} bg-white`}>Save</button></form> : <h3 className="mt-1 font-malevice text-2xl font-black">{data.my_team.name}</h3>}</div><button onClick={() => setRenaming(!renaming)} className={`${button} bg-white`}><Pencil className="h-4 w-4" /> {renaming ? 'Cancel' : 'Edit name'}</button></div><p className="mt-2 text-sm">{data.my_team.members.map((member) => member.name).join(' · ')}</p>{editors.length > 0 && <p className="mt-2 text-xs font-bold text-[#116d55]">{editors.join(', ')} {editors.length === 1 ? 'is' : 'are'} preparing the entry</p>}</section>}
+    {phase === 'submissions' && (data.eligible ? <GameEditor key={data.my_team?.id || user.id} initial={myEntry} team={data.my_team} userName={profile.full_name} onSaved={refresh} onEditing={setEditing} /> : <p className={`${box} bg-[#e6e6e6] text-sm`}>Confirm your registration to submit. You can still explore games below.</p>)}
+    {phase === 'waiting' && <p className={`${box} text-sm`}>Submissions have not started yet.</p>}
+    {phase === 'between' && <p className={`${box} text-sm`}>Submissions are closed. Voting opens soon.</p>}
+    <section><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-malevice text-2xl font-black">Games</h2><span className="text-sm font-semibold">{data.total || 0} entries · earliest first</span></div>
+      <form onSubmit={(e) => { e.preventDefault(); setPage(0); setFilters((old) => ({ ...old, search })); }} className="mb-4 flex flex-wrap gap-2"><input aria-label="Search games" placeholder="Search games" value={search} onChange={(e) => setSearch(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} /><button className={`${button} bg-white`}>Search</button><select aria-label="Category" value={filters.category} onChange={(e) => { setPage(0); setFilters((old) => ({ ...old, category: e.target.value })); }} className={`${button} bg-white`}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select><select aria-label="Platform" value={filters.platform} onChange={(e) => { setPage(0); setFilters((old) => ({ ...old, platform: e.target.value })); }} className={`${button} bg-white`}><option value="">All platforms</option>{platforms.map((item) => <option key={item}>{item}</option>)}</select></form>
+      {!data.games?.length ? <p className={`${box} text-sm`}>No games submitted yet.</p> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.games.map((game) => <GameCard key={game.id} game={game} phase={phase} mine={game.submitter_id === user.id || Boolean(game.team_id && game.team_id === data.my_team?.id)} voted={data.my_vote === game.id} eligible={data.eligible} resultsPublished={data.results_published} onVote={setVoteTarget} onReport={report} busy={busy} />)}</div>}
+      {Number(data.total) > 24 && <div className="mt-4 flex items-center justify-center gap-3"><button disabled={page === 0} onClick={() => setPage(page - 1)} className={`${button} bg-white`}>Previous</button><span className="text-sm">Page {page + 1}</span><button disabled={(page + 1) * 24 >= Number(data.total)} onClick={() => setPage(page + 1)} className={`${button} bg-white`}>Next</button></div>}
+    </section>
+    {phase === 'voting' && !data.eligible && <p className="text-sm">Confirm your registration to vote.</p>}
+    {voteTarget && <div role="dialog" aria-modal="true" aria-labelledby="vote-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4"><div className={`${box} w-full max-w-md`}><h3 id="vote-title" className="font-malevice text-2xl font-black">Vote for {voteTarget.title}?</h3><p className="mt-2 text-sm">You have one vote total. Once submitted, it cannot be changed.</p><div className="mt-5 flex gap-2"><button onClick={() => setVoteTarget(null)} className={`${button} flex-1 bg-white`}>Cancel</button><button disabled={busy} onClick={vote} className={`${button} flex-1 bg-[#111317] text-white hover:bg-[#303438]`}>Confirm vote</button></div></div></div>}
   </div>;
 }

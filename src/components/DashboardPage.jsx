@@ -167,20 +167,13 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
   useEffect(() => {
     let active = true;
     const refresh = async () => {
-      const [teams, memberships] = await Promise.all([
-        supabase.from('jam_teams').select('id,name'),
-        supabase.from('jam_team_members').select('user_id,team_id'),
-      ]);
-      if (!active || teams.error || memberships.error) return;
-      const byId = Object.fromEntries((teams.data || []).map((team) => [team.id, team.name]));
-      setTeamDirectory(Object.fromEntries((memberships.data || []).map((member) => [member.user_id, byId[member.team_id]])));
+      const { data, error: directoryError } = await supabase.rpc('assembly_team_directory');
+      if (!active || directoryError) return;
+      setTeamDirectory(Object.fromEntries((data || []).map((member) => [member.user_id, member.team_name])));
     };
     refresh();
     const timer = window.setInterval(refresh, 60_000);
-    const channel = supabase.channel('assembly-team-changes')
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'jam_teams' }, refresh)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'jam_team_members' }, refresh).subscribe();
-    return () => { active = false; window.clearInterval(timer); supabase.removeChannel(channel); };
+    return () => { active = false; window.clearInterval(timer); };
   }, [user.id]);
   const sendRequest = async (note) => {
     const sent = await sendTeamRequest(user.id, teamTarget.id, note);

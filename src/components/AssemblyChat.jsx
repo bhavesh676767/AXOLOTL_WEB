@@ -38,7 +38,11 @@ export default function AssemblyChat({ user, members, activeBuilders = 1 }) {
   const keepBottomRef = useRef(true);
   const lastOwnMessage = [...messages].reverse().find((message) => message.author_id === user.id);
   const remaining = lastOwnMessage ? Math.max(0, COOLDOWN_MS - (now - new Date(lastOwnMessage.created_at).getTime())) : 0;
-  const memberById = new Map(members.map((member) => [member.id, member]));
+  const knownIds = new Set(members.map((member) => member.id));
+  const missingAuthorIds = [...new Set(messages.map((message) => message.author_id))].filter((id) => !knownIds.has(id)).sort();
+  const authorQuery = useQuery({ queryKey: ['chatAuthors', user.id, missingAuthorIds], enabled: missingAuthorIds.length > 0, staleTime: 5 * 60_000,
+    queryFn: async () => { const { data, error } = await supabase.from('member_profiles').select('id,full_name').in('id', missingAuthorIds); if (error) throw error; return data || []; } });
+  const memberById = new Map([...members, ...(authorQuery.data || [])].map((member) => [member.id, member]));
   const closeChat = () => {
     if (!expanded || closing) return;
     setClosing(true);

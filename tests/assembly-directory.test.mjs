@@ -34,6 +34,7 @@ test('directory pages, masking, search and registration states work in isolated 
     `);
     await db.exec(await readFile(new URL('../supabase/migrations/20270102000000_assembly_directory_page.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20270102001000_assembly_directory_team_join.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20270102002000_assembly_directory_literal_search.sql', import.meta.url), 'utf8'));
     await db.exec("set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'; set role authenticated;");
     const first = await db.query('select * from public.assembly_directory_page(0,24,$1)', ['']);
     assert.equal(first.rows.length, 24);
@@ -46,6 +47,8 @@ test('directory pages, masking, search and registration states work in isolated 
     assert.notEqual(first.rows[0].id, second.rows[0].id);
     const search = await db.query('select * from public.assembly_directory_page(0,24,$1)', ['Alice']);
     assert.equal(search.rows.length, 1);
+    const literal = await db.query('select * from public.assembly_directory_page(0,24,$1)', ['%']);
+    assert.equal(literal.rows.length, 0);
     await db.exec("reset role; set request.jwt.claim.sub='00000000-0000-4000-8000-000000000003'; set role authenticated;");
     const admin = await db.query('select email_display from public.assembly_directory_page(0,3,$1) where id=$2', ['', '00000000-0000-4000-8000-000000000002']);
     assert.equal(admin.rows[0].email_display, 'person2@example.test');

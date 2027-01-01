@@ -196,21 +196,22 @@ function GameEditor({ initial, team, userName, onSaved, onEditing }) {
   </section>;
 }
 
-function AdminPanel({ schedule, refresh }) {
+function AdminPanel({ schedule, refresh, userId }) {
   const [times, setTimes] = useState({ submissions_start_at: '', submissions_end_at: '', voting_start_at: '', voting_end_at: '' });
   const [reason, setReason] = useState('');
-  const [overview, setOverview] = useState(null);
+  const queryClient = useQueryClient();
+  const overviewQuery = useQuery({ queryKey: ['showdownAdmin', userId], staleTime: 60_000,
+    queryFn: async () => { const { data, error } = await supabase.rpc('showdown_admin_overview'); if (error) throw error; return data; } });
+  const overview = overviewQuery.data;
   const [status, setStatus] = useState('');
   const [busy, setBusy] = useState(false);
   useEffect(() => setTimes(Object.fromEntries(['submissions_start_at', 'submissions_end_at', 'voting_start_at', 'voting_end_at'].map((key) => [key, dateInput(schedule?.[key])]))), [schedule]);
-  const loadAdmin = useCallback(async () => { const { data, error } = await supabase.rpc('showdown_admin_overview'); if (!error) setOverview(data); }, []);
-  useEffect(() => { loadAdmin(); }, [loadAdmin]);
   const run = async (action, args, success) => {
     if (!reason.trim()) { setStatus('Add a reason for the audit log.'); return; }
     setBusy(true); setStatus('');
     const { error } = await supabase.rpc(action, args);
     setStatus(error ? friendly(error) : success);
-    if (!error) { setReason(''); await Promise.all([refresh(), loadAdmin()]); }
+    if (!error) { setReason(''); await Promise.all([refresh(), queryClient.invalidateQueries({ queryKey: ['showdownAdmin', userId] })]); }
     setBusy(false);
   };
   const scheduleSave = (newTimes, overrides = {}) => {
@@ -309,6 +310,13 @@ export default function ShowdownPage({ user, profile }) {
   }, [data?.my_team?.id, user.id, profile.full_name, editing, refresh]);
   const phase = useMemo(() => { void now; return phaseOf(data?.schedule); }, [data?.schedule, now]);
   const deadline = phase === 'submissions' ? data?.schedule?.submissions_end_at : phase === 'between' ? data?.schedule?.voting_start_at : phase === 'voting' ? data?.schedule?.voting_end_at : null;
+  useEffect(() => {
+    if (!deadline) return undefined;
+    const delay = Date.parse(deadline) - Date.now();
+    if (delay <= 0 || delay > 2_147_000_000) return undefined;
+    const timer = window.setTimeout(refresh, delay + 1000);
+    return () => window.clearTimeout(timer);
+  }, [deadline, refresh]);
   const remaining = deadline ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000)) : null;
   const countdown = remaining === null ? '' : `${Math.floor(remaining / 86400)}d ${Math.floor(remaining % 86400 / 3600)}h ${Math.floor(remaining % 3600 / 60)}m ${remaining % 60}s`;
   const vote = async () => {
@@ -335,7 +343,7 @@ export default function ShowdownPage({ user, profile }) {
   if (!data) return <div className={`${box} mt-7 text-sm`}>{error ? <><p role="alert">{error}</p><button onClick={refresh} className="mt-3 font-bold underline">Retry</button></> : 'Loading Showdown…'}</div>;
   const myEntry = data.my_game || data.my_draft;
   return <div className="mt-7 grid min-w-0 gap-5">
-    {profile.is_admin && <AdminPanel schedule={data.schedule} refresh={refresh} />}
+    {profile.is_admin && <AdminPanel schedule={data.schedule} refresh={refresh} userId={user.id} />}
     <header className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-malevice text-3xl font-black">THE SHOWDOWN.</h2><span className="rounded-full border-2 border-[#171717] bg-white px-4 py-2 text-xs font-bold">{{ waiting: 'Coming soon', submissions: 'Submissions open', between: 'Voting coming soon', voting: 'Voting open', finished: data.results_published ? 'Results published' : 'Voting closed' }[phase]}</span></header>
     {deadline && <p className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4" /> {phase === 'submissions' ? 'Submissions close' : phase === 'between' ? 'Voting starts' : 'Voting closes'} {when(deadline)} · {countdown}</p>}
     {error && <p role="alert" className="rounded-xl border-2 border-red-600 bg-red-50 p-3 text-sm">{error}</p>}{message && <p role="status" className="rounded-xl border border-[#171717] bg-white p-3 text-sm">{message}</p>}

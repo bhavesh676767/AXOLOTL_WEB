@@ -276,7 +276,7 @@ export default function ShowdownPage({ user, profile }) {
   const [message, setMessage] = useState('');
   const lastTeamRefresh = useRef(0);
   const snapshotKey = ['showdown', user.id, page, filters.search, filters.category, filters.platform];
-  const snapshotQuery = useQuery({ queryKey: snapshotKey, queryFn: ({ signal }) => snapshot(page, filters, signal), staleTime: 2 * 60_000,
+  const snapshotQuery = useQuery({ queryKey: snapshotKey, queryFn: ({ signal }) => snapshot(page, filters, signal), staleTime: 2 * 60_000, refetchOnWindowFocus: true,
     refetchInterval: () => 110_000 + Math.random() * 20_000 });
   const data = snapshotQuery.data;
   const error = snapshotQuery.error ? friendly(snapshotQuery.error) : '';

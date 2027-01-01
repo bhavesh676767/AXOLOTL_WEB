@@ -95,7 +95,7 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
   const [drawerOpen, setDrawerOpen] = useState(false);
   const directoryQuery = useInfiniteQuery({
     queryKey: ['assembly', user.id, debouncedSearch], enabled: route === '#assembly',
-    initialPageParam: 0, staleTime: 5 * 60_000,
+    initialPageParam: 0, staleTime: 5 * 60_000, refetchOnWindowFocus: true,
     queryFn: async ({ pageParam, signal }) => {
       const { data, error } = await supabase.rpc('assembly_directory_page', { p_offset: pageParam, p_page_size: 24, p_search: debouncedSearch }).abortSignal(signal);
       if (error) throw new Error('Could not load the Assembly. Please retry.');

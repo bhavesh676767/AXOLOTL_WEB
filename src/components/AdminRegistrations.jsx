@@ -8,7 +8,7 @@ const date = (value) => value ? new Date(value).toLocaleDateString(undefined, { 
 
 export default function AdminRegistrations({ currentUserId }) {
   const queryClient = useQueryClient();
-  const registrationsQuery = useQuery({ queryKey: ['adminRegistrations', currentUserId], queryFn: () => Promise.all([loadAdminRegistrations(), loadAdminModeration()]), staleTime: 5 * 60_000 });
+  const registrationsQuery = useQuery({ queryKey: ['adminRegistrations', currentUserId], queryFn: () => Promise.all([loadAdminRegistrations(), loadAdminModeration()]), staleTime: 5 * 60_000, refetchOnWindowFocus: true });
   const [rows, status] = registrationsQuery.data || [[], {}];
   const [query, setQuery] = useState('');
   const loading = registrationsQuery.isPending;

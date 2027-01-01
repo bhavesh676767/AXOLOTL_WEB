@@ -22,7 +22,7 @@ function mergeMessages(current, incoming) {
 export default function AssemblyChat({ user, members, activeBuilders = 1 }) {
   const queryClient = useQueryClient();
   const chatKey = ['assemblyChat', user.id];
-  const chatQuery = useQuery({ queryKey: chatKey, queryFn: loadRecentMessages, staleTime: 15_000 });
+  const chatQuery = useQuery({ queryKey: chatKey, queryFn: loadRecentMessages, staleTime: 15_000, refetchOnWindowFocus: true });
   const messages = chatQuery.data || [];
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');

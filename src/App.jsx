@@ -108,7 +108,7 @@ function App() {
   }, []);
 
   useEffect(() => {
-    if (authReady && ['#projects', '#assembly', '#submission', '#setup', '#admin', '#payment', '#prompt'].includes(route) && !user) navigateTo('#sign-in');
+    if (authReady && (['#projects', '#assembly', '#submission', '#setup', '#admin', '#payment', '#prompt'].includes(route) || route.startsWith('#questions')) && !user) navigateTo('#sign-in');
   }, [authReady, route, user]);
 
   const backHome = () => { window.location.hash = ''; };
@@ -123,7 +123,7 @@ function App() {
     }
     return result;
   };
-  const accountRoute = ['#projects', '#assembly', '#submission', '#setup', '#admin', '#payment', '#prompt', '#sign-in', '#register'].includes(route);
+  const accountRoute = ['#projects', '#assembly', '#submission', '#setup', '#admin', '#payment', '#prompt', '#sign-in', '#register'].includes(route) || route.startsWith('#questions');
   const completedProfile = Boolean(member?.profile && member?.privateDetails);
   useEffect(() => {
     if (profileReady && route === '#admin' && completedProfile && !member.profile.is_admin) navigateTo('#projects');

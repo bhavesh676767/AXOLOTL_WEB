@@ -5,6 +5,7 @@ import { downloadRegistrations, loadAdminModeration, loadAdminRegistrations, mod
 import { skillLevels } from '../lib/profile';
 import AdminPayments from './AdminPayments';
 import AdminEventControls from './AdminEventControls';
+import AdminQuestions from './AdminQuestions';
 
 const date = (value) => value ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
@@ -94,5 +95,5 @@ function RegistrationList({ currentUserId }) {
 
 export default function AdminRegistrations({ currentUserId }) {
   const [view, setView] = useState('registrations');
-  return <><div role="tablist" aria-label="Admin sections" className="mt-7 flex flex-wrap gap-2">{[['registrations', 'Registrations'], ['payments', 'Payments'], ['event', 'Event controls']].map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)} className={`min-h-11 rounded-full border-2 border-[#171717] px-5 text-sm font-bold transition-colors ${view === key ? 'bg-[#111317] text-white' : 'bg-white hover:bg-[#eee9e0]'}`}>{label}</button>)}</div>{view === 'payments' ? <AdminPayments userId={currentUserId} /> : view === 'event' ? <AdminEventControls userId={currentUserId} /> : <RegistrationList currentUserId={currentUserId} />}</>;
+  return <><div role="tablist" aria-label="Admin sections" className="mt-7 flex flex-wrap gap-2">{[['registrations', 'Registrations'], ['payments', 'Payments'], ['event', 'Event controls'], ['questions', 'Community Q&A']].map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)} className={`min-h-11 rounded-full border-2 border-[#171717] px-5 text-sm font-bold transition-colors ${view === key ? 'bg-[#111317] text-white' : 'bg-white hover:bg-[#eee9e0]'}`}>{label}</button>)}</div>{view === 'payments' ? <AdminPayments userId={currentUserId} /> : view === 'event' ? <AdminEventControls userId={currentUserId} /> : view === 'questions' ? <AdminQuestions /> : <RegistrationList currentUserId={currentUserId} />}</>;
 }

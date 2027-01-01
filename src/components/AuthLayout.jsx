@@ -30,7 +30,7 @@ export default function AuthLayout({ register = false, profileEdit = false, rede
     }
 
     function resume() {
-      if (document.hidden) return;
+      if (document.hidden) { video.pause(); return; }
       if (video.error) {
         if (retried) return;
         retried = true;

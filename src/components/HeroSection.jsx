@@ -28,7 +28,8 @@ export const HeroSection = ({ user, onSignOut }) => {
   // - past hero into light sections -> nav icons turn black
   // - reaching dark loot section -> nav icons turn white again
   useEffect(() => {
-    const handleScroll = () => {
+    let frame = 0;
+    const updateScroll = () => {
       if (!heroRef.current) return;
       const nextCueOpacity = Math.max(0, 1 - window.scrollY / 150);
       setScrollCueOpacity((currentOpacity) => (
@@ -54,13 +55,19 @@ export const HeroSection = ({ user, onSignOut }) => {
       }
     };
 
+    const handleScroll = () => {
+      if (frame) return;
+      frame = window.requestAnimationFrame(() => { frame = 0; updateScroll(); });
+    };
+
     window.addEventListener('scroll', handleScroll, { passive: true });
     window.addEventListener('resize', handleScroll, { passive: true });
-    handleScroll();
+    updateScroll();
 
     return () => {
       window.removeEventListener('scroll', handleScroll);
       window.removeEventListener('resize', handleScroll);
+      if (frame) window.cancelAnimationFrame(frame);
     };
   }, []);
 
@@ -79,7 +86,8 @@ export const HeroSection = ({ user, onSignOut }) => {
     if (!video) return;
 
     const resumeVideo = () => {
-      if (!document.hidden) video.play().catch(() => {});
+      if (document.hidden) video.pause();
+      else video.play().catch(() => {});
     };
 
     video.muted = true;

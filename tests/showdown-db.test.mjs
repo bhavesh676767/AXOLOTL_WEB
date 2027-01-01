@@ -43,7 +43,7 @@ create function public.showdown_phase() returns text language sql stable securit
     when voting_start_at is null or now()<voting_start_at then 'between'
     when voting_end_at is null or now()<voting_end_at then 'voting' else 'finished' end
   from public.showdown_schedule where id $$;
-create table public.jam_teams(id uuid primary key,name text not null);
+create table public.jam_teams(id uuid primary key,name text not null,updated_at timestamptz default now());
 create table public.jam_team_members(user_id uuid primary key references public.member_profiles(id),
   team_id uuid not null references public.jam_teams(id),joined_at timestamptz default now());
 create table public.game_submissions(id uuid primary key default gen_random_uuid(),
@@ -90,8 +90,18 @@ test('Showdown migration applies to isolated Postgres', async () => {
   await db.exec(bootstrap);
   const migration = await readFile(new URL('../supabase/migrations/20270101035424_showdown_full_system.sql', import.meta.url), 'utf8');
   await db.exec(migration);
+  const renameFix = await readFile(new URL('../supabase/migrations/20270101042600_showdown_pending_team_rename.sql', import.meta.url), 'utf8');
+  await db.exec(renameFix);
   const { rows } = await db.query("select count(*)::int as total from information_schema.tables where table_schema='public' and table_name like 'showdown_%'");
   assert.ok(rows[0].total >= 5);
+});
+
+test('team rename is restricted to confirmed teammates', async () => {
+  const team = '00000000-0000-4000-8000-000000000006';
+  await db.exec(`update public.registration_payments set status='pending' where user_id='${teammate}'`);
+  await assert.rejects(asUser(teammate, 'select public.rename_jam_team($1::uuid,$2)', [team, 'Changed by pending']), /Cannot rename/);
+  await db.exec(`update public.registration_payments set status='paid' where user_id='${teammate}'`);
+  await asUser(teammate, 'select public.rename_jam_team($1::uuid,$2)', [team, 'Confirmed team']);
 });
 
 test('pending member cannot save a draft or submit', async () => {

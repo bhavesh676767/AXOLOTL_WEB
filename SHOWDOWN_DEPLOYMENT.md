@@ -4,7 +4,7 @@ Showdown uses the existing Supabase Auth, registration payment records, member p
 
 ## Production components
 
-- Database migration: `supabase/migrations/20270101035424_showdown_full_system.sql`
+- Database migrations: `supabase/migrations/20270101035424_showdown_full_system.sql` and `supabase/migrations/20270101042600_showdown_pending_team_rename.sql`
 - Image upload function: `supabase/functions/showdown-media/index.ts`
 - Site: `src/components/ShowdownPage.jsx` and `src/components/DashboardPage.jsx`
 - No new frontend secret. The existing `VITE_SUPABASE_URL` and `VITE_SUPABASE_PUBLISHABLE_KEY` are sufficient. Supabase supplies the Edge Function's URL, anon key, and service role key on the server.

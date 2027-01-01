@@ -52,6 +52,14 @@ Deno.serve(async (request) => {
   const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
   const { data: identity, error: identityError } = await admin.auth.getUser(token);
   if (identityError || !identity.user) return reply(origin, 401, { error: 'Sign in required.' });
+  const stale = await admin.from('qa_media').select('path').eq('owner_id', identity.user.id)
+    .is('question_id', null).is('ticket_id', null)
+    .lt('created_at', new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString()).limit(10);
+  if (!stale.error && stale.data?.length) {
+    const paths = stale.data.map((item) => item.path);
+    const removed = await admin.storage.from('qa-media').remove(paths);
+    if (!removed.error) await admin.from('qa_media').delete().in('path', paths).eq('owner_id', identity.user.id);
+  }
   const member = createClient(url, anonKey, { global: { headers: { Authorization: `Bearer ${token}` } },
     auth: { persistSession: false, autoRefreshToken: false } });
   const { data: allowed, error: accessError } = await member.rpc('qa_media_upload_allowed');

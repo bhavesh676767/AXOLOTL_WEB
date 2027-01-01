@@ -16,7 +16,7 @@ export default function AdminQuestions() {
   const [newCategory, setNewCategory] = useState('');
   const [ticket, setTicket] = useState(null); const [reply, setReply] = useState('');
   const ticketDetail = useQuery({ queryKey: ['qa', 'ticket', ticket], queryFn: ({ signal }) => qaCall('qa_support_detail', { p_id: ticket }, signal), enabled: Boolean(ticket), staleTime: 30_000 });
-  const refresh = () => { client.invalidateQueries({ queryKey: ['qa', 'admin'] }); client.invalidateQueries({ queryKey: ['qa', 'feed'] }); client.invalidateQueries({ queryKey: ['qa', 'categories'] }); };
+  const refresh = () => { client.invalidateQueries({ queryKey: ['qa', 'admin'] }); client.invalidateQueries({ queryKey: ['qa', 'feed'] }); client.invalidateQueries({ queryKey: ['qa', 'detail'] }); client.invalidateQueries({ queryKey: ['qa', 'answers'] }); client.invalidateQueries({ queryKey: ['qa', 'categories'] }); };
   const run = async (key, work) => { setBusy(key); setError(''); try { await work(); refresh(); } catch (failure) { setError(questionError(failure)); } finally { setBusy(''); } };
   const action = (name, id) => run(`${name}:${id}`, () => qaCall('qa_admin_action', { p_action: name, p_target: id }));
   const visible = (overview.data?.questions || []).filter((item) =>

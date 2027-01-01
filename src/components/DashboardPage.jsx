@@ -1,6 +1,6 @@
-import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, ChevronRight, CircleHelp, Copy, Crown, Flame, Home, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Pencil, Presentation, ShieldCheck, Sparkles, Target, UserPlus, UsersRound, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronDown, ChevronRight, CircleHelp, Copy, Crown, Flame, Home, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Pencil, Presentation, ShieldCheck, Sparkles, Target, UserPlus, UsersRound, X } from 'lucide-react';
 import AssemblyChat from './AssemblyChat';
 const AdminRegistrations = lazy(() => import('./AdminRegistrations'));
 const RegistrationPayment = lazy(() => import('./RegistrationPayment'));
@@ -28,17 +28,31 @@ function SkillPlain({ value }) {
 
 function AdminBadge({ compact = false }) { return <span className={`admin-badge relative inline-flex shrink-0 items-center justify-center rounded-full border border-current font-sans font-bold leading-none tracking-[.04em] align-middle ${compact ? 'px-1.5 py-0.5 text-[8px]' : 'px-2 py-1 text-[10px]'}`}>ADMIN</span>; }
 
-function MemberCard({ member, currentUserId, onTeamUp, onView, pendingRequest, expanded, teamName, canTeamUp }) {
+function ActivityStatus({ member, online, now }) {
+  const time = member.last_active_at ? new Date(member.last_active_at) : null;
+  const minutes = time ? Math.max(0, Math.floor((now - time.getTime()) / 60_000)) : null;
+  const label = online ? 'Active now' : minutes === null ? 'Activity not recorded yet'
+    : minutes < 1 ? 'Last active just now' : minutes < 60 ? `Last active ${minutes}m ago`
+      : minutes < 1440 ? `Last active ${Math.floor(minutes / 60)}h ago`
+        : minutes < 10080 ? `Last active ${Math.floor(minutes / 1440)}d ago`
+          : `Last active ${time.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })}`;
+  return <span className={`inline-flex items-center gap-1.5 text-xs font-semibold ${online ? 'text-[#176947]' : 'text-[#59645e]'}`} title={time ? time.toLocaleString() : undefined}>
+    <span className={`h-2 w-2 rounded-full ${online ? 'bg-[#229b64]' : 'bg-[#a4aaa3]'}`} aria-hidden="true" />
+    {time && !online ? <time dateTime={member.last_active_at}>{label}</time> : label}
+  </span>;
+}
+
+function MemberCard({ member, currentUserId, onTeamUp, onView, pendingRequest, expanded, teamName, canTeamUp, online, now }) {
   return <article className="assembly-capsule group relative flex min-h-[108px] min-w-0 items-center gap-2 rounded-[18px] border-[2px] border-[#171717] py-3 pl-6 pr-3 transition-[filter] duration-200 hover:brightness-[1.03] sm:gap-4 sm:pl-8 sm:pr-5" style={{ background: member.registration_status !== 'pending' ? profileTint(profileColorFor(member)) : 'linear-gradient(135deg,#f0f0f0,#c9c9c9)' }}>
-    <button type="button" onClick={onView} aria-label={`View ${member.full_name}'s profile`} aria-expanded={expanded} className="relative z-10 flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7020b5] sm:gap-5"><span className="shrink-0"><Portrait member={member} size="h-[68px] w-[68px] sm:h-[78px] sm:w-[78px]" round /></span><span className="min-w-0 flex-1 py-1"><span className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="break-words font-malevice text-xl font-black leading-tight sm:text-[26px]">{member.full_name}</span>{member.is_admin && <AdminBadge />}{member.registration_status === 'pending' && <span className="rounded-full border border-[#666] px-2 py-1 text-[10px] font-bold">Registration pending</span>}{member.age && <><span className="hidden h-5 w-px bg-[#555] sm:block" /><span className="text-sm font-normal sm:text-lg">Age {member.age}</span></>}<span className="hidden h-5 w-px bg-[#555] sm:block" /><span className="text-sm sm:text-lg"><SkillPlain value={member.skill_level} /></span>{teamName && <span className="rounded-full border border-[#171717] bg-white/60 px-2 py-0.5 text-xs font-bold">{teamName}</span>}</span>{member.bio && <span className="mt-1.5 block whitespace-pre-wrap break-words text-sm font-normal leading-[1.45] text-[#333] sm:text-[17px]">{member.bio}</span>}</span></button>
+    <button type="button" onClick={onView} aria-label={`View ${member.full_name}'s profile`} aria-expanded={expanded} className="relative z-10 flex min-w-0 flex-1 items-center gap-3 text-left focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#7020b5] sm:gap-5"><span className="shrink-0"><Portrait member={member} size="h-[68px] w-[68px] sm:h-[78px] sm:w-[78px]" round /></span><span className="min-w-0 flex-1 py-1"><span className="flex flex-wrap items-center gap-x-3 gap-y-1"><span className="break-words font-malevice text-xl font-black leading-tight sm:text-[26px]">{member.full_name}</span>{member.is_admin && <AdminBadge />}{member.registration_status === 'pending' && <span className="rounded-full border border-[#666] px-2 py-1 text-[10px] font-bold">Registration pending</span>}{member.age && <><span className="hidden h-5 w-px bg-[#555] sm:block" /><span className="text-sm font-normal sm:text-lg">Age {member.age}</span></>}<span className="hidden h-5 w-px bg-[#555] sm:block" /><span className="text-sm sm:text-lg"><SkillPlain value={member.skill_level} /></span>{teamName && <span className="rounded-full border border-[#171717] bg-white/60 px-2 py-0.5 text-xs font-bold">{teamName}</span>}</span>{member.bio && <span className="mt-1.5 block whitespace-pre-wrap break-words text-sm font-normal leading-[1.45] text-[#333] sm:text-[17px]">{member.bio}</span>}<span className="mt-2 block"><ActivityStatus member={member} online={online} now={now} /></span></span></button>
     <div className="relative z-10 hidden shrink-0 items-center gap-3 sm:flex">{(member.social_links || []).slice(0, 3).map((url) => <SocialLink key={url} url={url} compact bare />)}</div>
     {member.id !== currentUserId && canTeamUp && (pendingRequest ? <span className="shrink-0 text-[10px] font-bold text-[#66736b]">Pending</span> : <button type="button" onClick={() => onTeamUp(member)} aria-label={`Ask ${member.full_name} to team up`} className="profile-team-action flex h-9 w-9 shrink-0 items-center justify-center rounded-full text-[#111317] transition hover:bg-[#e9eee9]" title="Ask to team up"><UserPlus className="h-4 w-4" /></button>)}
     <span className="hidden h-6 w-px shrink-0 bg-[#555] sm:block" /><button type="button" onClick={onView} aria-label={`Toggle ${member.full_name}'s full profile`} aria-expanded={expanded} className="relative z-10 flex h-8 w-8 shrink-0 items-center justify-center rounded-full hover:bg-[#e9eee9]"><ChevronRight className={`h-5 w-5 transition-transform duration-300 ${expanded ? 'rotate-90' : ''}`} /></button>
   </article>;
 }
 
-function MemberProfilePanel({ member, currentUserId, pendingRequest, onClose, onTeamUp, canTeamUp }) {
-  return <section aria-label={`${member.full_name}'s profile`} className="relative rounded-[20px] border-[2px] border-[#171717] p-6 transition-all duration-200 sm:p-10" style={{ background: member.registration_status !== 'pending' ? profileTint(profileColorFor(member)) : 'linear-gradient(135deg,#f0f0f0,#c9c9c9)' }}><button type="button" onClick={onClose} aria-label="Close profile" className="absolute right-4 top-4 rounded-full p-2 hover:bg-black/5"><X className="h-5 w-5" /></button><div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8"><div className="w-fit shrink-0 rounded-full border border-[#171717] sm:pr-8 sm:border-r sm:border-y-0 sm:border-l-0 sm:rounded-none"><span className="block rounded-full border border-[#171717]"><Portrait member={member} size="h-28 w-28 sm:h-[150px] sm:w-[150px]" round /></span></div><div className="min-w-0"><h2 className="break-words pr-8 font-malevice text-4xl font-black leading-none sm:text-5xl">{member.full_name} {member.is_admin && <AdminBadge />}</h2><div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-base">{member.age && <><span>Age {member.age}</span><span className="h-5 w-px bg-[#555]" /></>}<SkillPlain value={member.skill_level} /></div>{member.bio && <p className="mt-5 whitespace-pre-wrap break-words text-[17px] leading-6">{member.bio}</p>}</div></div>{(member.email_display || member.phone_display || (member.social_links || []).length > 0) && <div className="mt-8 border-t border-[#171717] pt-5">{(member.email_display || member.phone_display) && <div className="mb-5 flex flex-wrap gap-x-8 gap-y-2 text-sm">{member.email_display && <p>Email <span className="ml-2 text-[#555]">{member.email_display}</span></p>}{member.phone_display && <p>Phone <span className="ml-2 text-[#555]">{member.phone_display}</span></p>}</div>}{(member.social_links || []).length > 0 && <div className="flex flex-wrap gap-5">{member.social_links.map((url) => <SocialLink key={url} url={url} bare />)}</div>}</div>}<div className="mt-5 flex flex-wrap gap-x-6 gap-y-1 text-sm text-[#555]"><span>Joined {new Date(member.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span><span>{member.referral_count || 0} joined from invites</span>{member.referrer_name && <span>Invited by {member.referrer_name}{member.referral_joined_at ? ` · ${new Date(member.referral_joined_at).toLocaleDateString()}` : ''}</span>}</div>{member.referred_members?.length > 0 && <p className="mt-2 text-sm text-[#555]">{member.referred_members.map((item) => `${item.name} (${new Date(item.joined_at).toLocaleDateString()})`).join(', ')}</p>}{member.id !== currentUserId && canTeamUp && <div className="mt-6">{pendingRequest ? <span className="text-xs font-bold text-[#66756d]">Team-up request pending</span> : <button type="button" onClick={() => onTeamUp(member)} className="inline-flex items-center gap-2 rounded-full bg-[#111317] px-5 py-3 text-xs font-bold text-white"><UserPlus className="h-4 w-4" /> Ask to team up</button>}</div>}</section>;
+function MemberProfilePanel({ member, currentUserId, pendingRequest, onClose, onTeamUp, canTeamUp, online, now }) {
+  return <section aria-label={`${member.full_name}'s profile`} className="relative rounded-[20px] border-[2px] border-[#171717] p-6 transition-all duration-200 sm:p-10" style={{ background: member.registration_status !== 'pending' ? profileTint(profileColorFor(member)) : 'linear-gradient(135deg,#f0f0f0,#c9c9c9)' }}><button type="button" onClick={onClose} aria-label="Close profile" className="absolute right-4 top-4 rounded-full p-2 hover:bg-black/5"><X className="h-5 w-5" /></button><div className="flex flex-col gap-6 sm:flex-row sm:items-center sm:gap-8"><div className="w-fit shrink-0 rounded-full border border-[#171717] sm:pr-8 sm:border-r sm:border-y-0 sm:border-l-0 sm:rounded-none"><span className="block rounded-full border border-[#171717]"><Portrait member={member} size="h-28 w-28 sm:h-[150px] sm:w-[150px]" round /></span></div><div className="min-w-0"><h2 className="break-words pr-8 font-malevice text-4xl font-black leading-none sm:text-5xl">{member.full_name} {member.is_admin && <AdminBadge />}</h2><div className="mt-3 flex flex-wrap items-center gap-x-4 gap-y-2 text-base">{member.age && <><span>Age {member.age}</span><span className="h-5 w-px bg-[#555]" /></>}<SkillPlain value={member.skill_level} /></div>{member.bio && <p className="mt-5 whitespace-pre-wrap break-words text-[17px] leading-6">{member.bio}</p>}</div></div>{(member.email_display || member.phone_display || (member.social_links || []).length > 0) && <div className="mt-8 border-t border-[#171717] pt-5">{(member.email_display || member.phone_display) && <div className="mb-5 flex flex-wrap gap-x-8 gap-y-2 text-sm">{member.email_display && <p>Email <span className="ml-2 text-[#555]">{member.email_display}</span></p>}{member.phone_display && <p>Phone <span className="ml-2 text-[#555]">{member.phone_display}</span></p>}</div>}{(member.social_links || []).length > 0 && <div className="flex flex-wrap gap-5">{member.social_links.map((url) => <SocialLink key={url} url={url} bare />)}</div>}</div>}<div className="mt-5 flex flex-wrap items-center gap-x-6 gap-y-1 text-sm text-[#555]"><ActivityStatus member={member} online={online} now={now} /><span>Joined {new Date(member.created_at).toLocaleDateString(undefined, { month: 'short', year: 'numeric' })}</span><span>{member.referral_count || 0} joined from invites</span>{member.referrer_name && <span>Invited by {member.referrer_name}{member.referral_joined_at ? ` · ${new Date(member.referral_joined_at).toLocaleDateString()}` : ''}</span>}</div>{member.referred_members?.length > 0 && <p className="mt-2 text-sm text-[#555]">{member.referred_members.map((item) => `${item.name} (${new Date(item.joined_at).toLocaleDateString()})`).join(', ')}</p>}{member.id !== currentUserId && canTeamUp && <div className="mt-6">{pendingRequest ? <span className="text-xs font-bold text-[#66756d]">Team-up request pending</span> : <button type="button" onClick={() => onTeamUp(member)} className="inline-flex items-center gap-2 rounded-full bg-[#111317] px-5 py-3 text-xs font-bold text-white"><UserPlus className="h-4 w-4" /> Ask to team up</button>}</div>}</section>;
 }
 
 function TeamUpDialog({ member, onClose, onSend }) {
@@ -86,6 +100,8 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
   const ownProfile = { ...profile, registration_status: ['paid', 'comped', 'exempt'].includes(payment?.status) ? 'paid' : 'pending' };
   const [search, setSearch] = useState('');
   const [debouncedSearch, setDebouncedSearch] = useState('');
+  const [sort, setSort] = useState('active');
+  const [activityNow, setActivityNow] = useState(Date.now());
   useEffect(() => { const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 280); return () => window.clearTimeout(timer); }, [search]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -94,16 +110,16 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
   const [sidebarExpanded, setSidebarExpanded] = useState(() => window.localStorage.getItem('axolotl.sidebar.expanded') !== 'false');
   const [drawerOpen, setDrawerOpen] = useState(false);
   const directoryQuery = useInfiniteQuery({
-    queryKey: ['assembly', user.id, debouncedSearch], enabled: route === '#assembly',
-    initialPageParam: 0, staleTime: 5 * 60_000, refetchOnWindowFocus: true,
+    queryKey: ['assembly', user.id, debouncedSearch, sort], enabled: route === '#assembly',
+    initialPageParam: 0, staleTime: 5 * 60_000, refetchOnWindowFocus: true, refetchInterval: 60_000,
     queryFn: async ({ pageParam, signal }) => {
-      const { data, error } = await supabase.rpc('assembly_directory_page', { p_offset: pageParam, p_page_size: 24, p_search: debouncedSearch }).abortSignal(signal);
+      const { data, error } = await supabase.rpc('assembly_directory_activity', { p_offset: pageParam, p_page_size: 24, p_search: debouncedSearch, p_sort: sort }).abortSignal(signal);
       if (error) throw new Error('Could not load the Assembly. Please retry.');
       return data || [];
     },
     getNextPageParam: (last, all) => last.length === 24 ? all.length * 24 : undefined,
   });
-  const members = directoryQuery.data?.pages.flat() || [];
+  const members = useMemo(() => directoryQuery.data?.pages.flat() || [], [directoryQuery.data]);
   const loading = directoryQuery.isPending;
   const directoryError = directoryQuery.error?.message || '';
   const requestsQuery = useQuery({ queryKey: ['teamRequests', user.id], queryFn: () => loadTeamRequests(user.id), staleTime: 30_000,
@@ -114,6 +130,19 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
   const [teamTarget, setTeamTarget] = useState(null);
   const [profileTarget, setProfileTarget] = useState(null);
   const [activeBuilders, setActiveBuilders] = useState(1);
+  const [onlineIds, setOnlineIds] = useState([]);
+  const [rankedOnlineIds, setRankedOnlineIds] = useState([]);
+  const latestOnlineIds = useRef([]);
+  const lastRankChange = useRef(0);
+  const visibleMembers = useMemo(() => {
+    if (sort !== 'active' || !rankedOnlineIds.length) return members;
+    const online = new Set(rankedOnlineIds);
+    return [...members].sort((a, b) => Number(online.has(b.id)) - Number(online.has(a.id)));
+  }, [members, rankedOnlineIds, sort]);
+  const onlineSet = useMemo(() => new Set(onlineIds), [onlineIds]);
+  const memberListRef = useRef(null);
+  const priorPositions = useRef(new Map());
+  const priorExpandedId = useRef(null);
   const [teamBusyId, setTeamBusyId] = useState('');
   const [copied, setCopied] = useState(false);
   const [showIntro, setShowIntro] = useState(!introSeen);
@@ -122,13 +151,59 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
   const submission = route === '#submission';
   const admin = route === '#admin' && profile.is_admin;
   const hasPendingRequest = (memberId) => teamData.requests.some((request) => request.status === 'pending' && ((request.sender_id === user.id && request.recipient_id === memberId) || (request.recipient_id === user.id && request.sender_id === memberId)));
+  useLayoutEffect(() => {
+    const list = memberListRef.current;
+    if (!list) { priorPositions.current = new Map(); return; }
+    const cards = [...list.querySelectorAll('[data-member-id]')].slice(0, 80);
+    const next = new Map(cards.map((card) => [card.dataset.memberId, card.getBoundingClientRect().top]));
+    if (priorExpandedId.current === profileTarget?.id && !window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      cards.forEach((card) => {
+        const before = priorPositions.current.get(card.dataset.memberId);
+        const delta = before === undefined ? 0 : before - next.get(card.dataset.memberId);
+        if (card.animate && Math.abs(delta) > 2 && Math.abs(delta) < window.innerHeight * 2) {
+          card.animate([{ transform: `translateY(${delta}px)` }, { transform: 'translateY(0)' }], { duration: 450, easing: 'cubic-bezier(.22,1,.36,1)' });
+        }
+      });
+    }
+    priorPositions.current = next;
+    priorExpandedId.current = profileTarget?.id;
+  }, [visibleMembers, profileTarget?.id]);
   useEffect(() => { window.localStorage.setItem('axolotl.sidebar.expanded', String(sidebarExpanded)); }, [sidebarExpanded]);
   useEffect(() => {
     const channel = supabase.channel('dashboard-presence', { config: { presence: { key: user.id } } });
-    channel.on('presence', { event: 'sync' }, () => setActiveBuilders(Object.keys(channel.presenceState()).length))
-      .subscribe((status) => { if (status === 'SUBSCRIBED') channel.track({ online_at: new Date().toISOString() }); });
-    return () => { supabase.removeChannel(channel); };
+    channel.on('presence', { event: 'sync' }, () => {
+      const ids = Object.keys(channel.presenceState());
+      latestOnlineIds.current = ids;
+      setOnlineIds(ids);
+      setActiveBuilders(ids.length);
+      if (!lastRankChange.current) { setRankedOnlineIds(ids); lastRankChange.current = Date.now(); }
+    }).subscribe((status) => { if (status === 'SUBSCRIBED' && !document.hidden) channel.track({ online_at: new Date().toISOString() }); });
+    const visibility = () => { if (document.hidden) channel.untrack(); else channel.track({ online_at: new Date().toISOString() }); };
+    document.addEventListener('visibilitychange', visibility);
+    const reorder = window.setInterval(() => {
+      const next = latestOnlineIds.current;
+      setRankedOnlineIds((previous) => previous.length === next.length && previous.every((id, index) => id === next[index]) ? previous : next);
+      lastRankChange.current = Date.now();
+    }, 20_000);
+    return () => { document.removeEventListener('visibilitychange', visibility); window.clearInterval(reorder); supabase.removeChannel(channel); };
   }, [user.id]);
+  useEffect(() => {
+    let lastTouch = 0;
+    const touch = () => {
+      if (document.hidden || Date.now() - lastTouch < 60_000) return;
+      lastTouch = Date.now();
+      supabase.rpc('touch_my_activity').then(() => {});
+    };
+    touch();
+    const timer = window.setInterval(touch, 120_000);
+    document.addEventListener('visibilitychange', touch);
+    return () => { window.clearInterval(timer); document.removeEventListener('visibilitychange', touch); };
+  }, [user.id]);
+  useEffect(() => {
+    if (!assembly) return undefined;
+    const timer = window.setInterval(() => setActivityNow(Date.now()), 60_000);
+    return () => window.clearInterval(timer);
+  }, [assembly]);
   useEffect(() => { setDrawerOpen(false); }, [route]);
   useEffect(() => {
     if (wideScreen) setDrawerOpen(false);
@@ -217,11 +292,14 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
         <Suspense fallback={null}>{!['paid', 'comped', 'exempt'].includes(payment?.status) && <div className="mt-6"><RegistrationPayment user={user} onPaid={onPaymentConfirmed} compact /></div>}
         {admin ? <AdminRegistrations currentUserId={user.id} /> : submission ? <ShowdownPage user={user} profile={profile} payment={payment} /> : assembly ? <div className="mt-7">
           <div className="flex items-end justify-between gap-3"><div><h2 className="text-lg font-extrabold">Meet the builders</h2></div><span className="rounded-full bg-[#e9efd6] px-3 py-1.5 text-[11px] font-extrabold text-[#536d32]">{members.length}{directoryQuery.hasNextPage ? '+' : ''} shown</span></div>
-          <label className="mt-4 block max-w-sm"><span className="sr-only">Search builders</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search builders" className="w-full rounded-[14px] border-2 border-[#171717] bg-white px-4 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#0b6a6d]" /></label>
+          <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+            <label className="block max-w-sm"><span className="sr-only">Search builders</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search builders" className="w-full rounded-[14px] border-2 border-[#171717] bg-white px-4 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#0b6a6d]" /></label>
+            <label className="relative block"><span className="sr-only">Sort builders</span><select value={sort} onChange={(event) => setSort(event.target.value)} className="min-h-[44px] w-full appearance-none rounded-[14px] border-2 border-[#171717] bg-white py-2 pl-4 pr-10 text-sm font-semibold outline-none focus-visible:ring-2 focus-visible:ring-[#0b6a6d] sm:w-[185px]"><option value="active">Active first</option><option value="recent">Last active</option><option value="name">Name A–Z</option><option value="newest">Newest joined</option></select><ChevronDown aria-hidden="true" className="pointer-events-none absolute right-3 top-1/2 h-4 w-4 -translate-y-1/2" /></label>
+          </div>
           <div role="tablist" aria-label="Assembly view" className="mt-5 grid grid-cols-2 rounded-xl bg-[#e9ede6] p-1 md:hidden"><button type="button" role="tab" aria-selected={mobileView === 'people'} onClick={() => setMobileView('people')} className={`rounded-lg py-2.5 text-xs font-bold ${mobileView === 'people' ? 'bg-white shadow-sm' : 'text-[#6c7971]'}`}>People</button><button type="button" role="tab" aria-selected={mobileView === 'chat'} onClick={() => setMobileView('chat')} className={`rounded-lg py-2.5 text-xs font-bold ${mobileView === 'chat' ? 'bg-white shadow-sm' : 'text-[#6c7971]'}`}>Chat</button></div>
           <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,360px)] xl:grid-cols-[minmax(0,1fr)_minmax(340px,390px)]">
             <section aria-label="Registered members" className={`${mobileView === 'chat' ? 'hidden lg:block' : ''}`}>
-              {loading ? <div className="rounded-[1.5rem] bg-white p-8 text-sm text-[#68766e]">Loading members…</div> : directoryError && !members.length ? <div role="alert" className="rounded-[1.5rem] bg-white p-8 text-sm text-[#a33e3e]">{directoryError} <button type="button" onClick={() => directoryQuery.refetch()} className="underline">Retry</button></div> : members.length ? <div className="grid gap-6">{members.map((member) => { const expanded = profileTarget?.id === member.id; return <div key={member.id} className="min-w-0"><MemberCard member={member} currentUserId={user.id} onTeamUp={setTeamTarget} onView={() => setProfileTarget((current) => current?.id === member.id ? null : member)} expanded={expanded} pendingRequest={hasPendingRequest(member.id)} teamName={member.team_name} canTeamUp={(profile.is_admin || ['paid', 'comped', 'exempt'].includes(payment?.status)) && member.registration_status !== 'pending'} /><div className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${expanded ? 'mt-5 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0'}`} aria-hidden={!expanded} inert={!expanded ? '' : undefined}><div className="min-h-0 overflow-hidden"><MemberProfilePanel member={member} currentUserId={user.id} pendingRequest={hasPendingRequest(member.id)} onClose={() => setProfileTarget(null)} onTeamUp={setTeamTarget} canTeamUp={(profile.is_admin || ['paid', 'comped', 'exempt'].includes(payment?.status)) && member.registration_status !== 'pending'} /></div></div></div>; })}{directoryQuery.hasNextPage && <button type="button" disabled={directoryQuery.isFetchingNextPage} onClick={() => directoryQuery.fetchNextPage()} className="mx-auto rounded-full border-2 border-[#171717] bg-white px-6 py-2.5 text-sm font-bold disabled:opacity-50">{directoryQuery.isFetchingNextPage ? 'Loading…' : 'Show more builders'}</button>}</div> : <div className="rounded-[1.5rem] border border-dashed border-[#cadbd2] bg-white p-9 text-center text-sm text-[#68766e]">{search ? 'No builders found.' : 'No builders yet.'}</div>}
+              {loading ? <div className="rounded-[1.5rem] bg-white p-8 text-sm text-[#68766e]">Loading members…</div> : directoryError && !members.length ? <div role="alert" className="rounded-[1.5rem] bg-white p-8 text-sm text-[#a33e3e]">{directoryError} <button type="button" onClick={() => directoryQuery.refetch()} className="underline">Retry</button></div> : members.length ? <div ref={memberListRef} className="grid gap-6">{visibleMembers.map((member) => { const expanded = profileTarget?.id === member.id; return <div key={member.id} data-member-id={member.id} className="min-w-0"><MemberCard member={member} currentUserId={user.id} onTeamUp={setTeamTarget} onView={() => setProfileTarget((current) => current?.id === member.id ? null : member)} expanded={expanded} pendingRequest={hasPendingRequest(member.id)} teamName={member.team_name} online={onlineSet.has(member.id)} now={activityNow} canTeamUp={(profile.is_admin || ['paid', 'comped', 'exempt'].includes(payment?.status)) && member.registration_status !== 'pending'} /><div className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${expanded ? 'mt-5 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0'}`} aria-hidden={!expanded} inert={!expanded ? '' : undefined}><div className="min-h-0 overflow-hidden"><MemberProfilePanel member={member} currentUserId={user.id} pendingRequest={hasPendingRequest(member.id)} onClose={() => setProfileTarget(null)} onTeamUp={setTeamTarget} online={onlineSet.has(member.id)} now={activityNow} canTeamUp={(profile.is_admin || ['paid', 'comped', 'exempt'].includes(payment?.status)) && member.registration_status !== 'pending'} /></div></div></div>; })}{directoryQuery.hasNextPage && <button type="button" disabled={directoryQuery.isFetchingNextPage} onClick={() => directoryQuery.fetchNextPage()} className="mx-auto rounded-full border-2 border-[#171717] bg-white px-6 py-2.5 text-sm font-bold disabled:opacity-50">{directoryQuery.isFetchingNextPage ? 'Loading…' : 'Show more builders'}</button>}</div> : <div className="rounded-[1.5rem] border border-dashed border-[#cadbd2] bg-white p-9 text-center text-sm text-[#68766e]">{search ? 'No builders found.' : 'No builders yet.'}</div>}
             </section>
             {(wideScreen || mobileView === 'chat') && <div className="lg:sticky lg:top-6"><AssemblyChat user={user} members={members} activeBuilders={activeBuilders} /></div>}
           </div>

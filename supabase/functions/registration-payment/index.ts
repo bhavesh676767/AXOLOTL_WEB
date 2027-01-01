@@ -2,25 +2,25 @@ import { createClient } from 'jsr:@supabase/supabase-js@2';
 
 const origins = new Set(['https://www.axolotl.co.in', 'https://axolotl.co.in', 'http://localhost:5173']);
 const amount = 79900;
-const checkoutEnabled = true;
 const encoder = new TextEncoder();
 const url = Deno.env.get('SUPABASE_URL') || '';
 const serviceKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') || '';
+const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 let keyId = '';
 let keySecret = '';
 let webhookSecret = '';
-const admin = createClient(url, serviceKey, { auth: { persistSession: false, autoRefreshToken: false } });
 
 async function loadConfig() {
-  const { data: config, error } = await admin.rpc('payment_server_config');
-  if (error) console.error('Payment configuration error', error.code, error.message);
-  if (error || !config?.key_id || !config?.key_secret) return false;
-  keyId = config.key_id;
-  keySecret = config.key_secret;
-  webhookSecret = config.webhook_secret || '';
+  const { data, error } = await admin.rpc('payment_server_config');
+  if (error || !data?.key_id || !data?.key_secret) {
+    console.error('Payment configuration unavailable', error?.code || 'missing_credentials');
+    return false;
+  }
+  keyId = data.key_id;
+  keySecret = data.key_secret;
+  webhookSecret = data.webhook_secret || '';
   return true;
 }
-
 function reply(origin: string | null, status: number, body: object) {
   return new Response(JSON.stringify(body), { status, headers: {
     'content-type': 'application/json', 'cache-control': 'no-store', 'vary': 'Origin',
@@ -38,21 +38,98 @@ function equal(a: string, b: string) {
   return difference === 0;
 }
 async function razorpay(path: string, method = 'GET', body?: object) {
-  const response = await fetch(`https://api.razorpay.com/v1/${path}`, { method,
+  const response = await fetch(`https://api.razorpay.com/v1/${path}`, {
+    method, signal: AbortSignal.timeout(8000),
     headers: { authorization: `Basic ${btoa(`${keyId}:${keySecret}`)}`, 'content-type': 'application/json' },
     ...(body ? { body: JSON.stringify(body) } : {}),
   });
-  if (!response.ok) throw new Error(`Razorpay returned ${response.status}`);
+  if (!response.ok) throw new Error(`Gateway request failed: ${response.status}`);
   return response.json();
 }
-async function confirm(orderId: string, paymentId: string) {
-  const { data: orderRow, error } = await admin.from('registration_payment_orders').select('user_id,amount_paise').eq('order_id', orderId).maybeSingle();
-  if (error || !orderRow || orderRow.amount_paise !== amount) return false;
-  const payment = await razorpay(`payments/${encodeURIComponent(paymentId)}`);
-  if (payment.id !== paymentId || payment.order_id !== orderId || payment.status !== 'captured' || payment.amount !== amount || payment.currency !== 'INR') return false;
-  const { data, error: finalizeError } = await admin.rpc('finalize_registration_payment', { p_order_id: orderId, p_payment_id: paymentId });
-  if (finalizeError) throw finalizeError;
-  return data === true;
+type GatewayPayment = {
+  id: string; order_id: string; status: string; amount: number; currency: string;
+  amount_refunded?: number; refund_status?: string | null;
+};
+async function recordPayment(orderId: string, paymentId: string, event?: { id: string; type: string }) {
+  const payment: GatewayPayment = await razorpay(`payments/${encodeURIComponent(paymentId)}`);
+  if (payment.id !== paymentId || payment.order_id !== orderId || payment.amount !== amount || payment.currency !== 'INR'
+    || !['created', 'authorized', 'captured', 'failed', 'refunded'].includes(payment.status)) {
+    throw new Error('Gateway payment details did not match this registration');
+  }
+  const args = {
+    p_order_id: orderId, p_payment_id: paymentId, p_gateway_status: payment.status,
+    p_amount_paise: payment.amount, p_currency: payment.currency,
+    p_amount_refunded_paise: payment.amount_refunded || 0,
+    p_refund_status: payment.refund_status === 'partial' || payment.refund_status === 'full'
+      ? payment.refund_status : null,
+  };
+  const { data, error } = event
+    ? await admin.rpc('record_gateway_webhook', { ...args, p_event_id: event.id, p_event_type: event.type })
+    : await admin.rpc('record_gateway_payment', args);
+  if (error) throw error;
+  if (data === 'unknown_order') throw new Error('Unknown registration order');
+  return data as string;
+}
+async function reconcileOrder(order: { order_id: string; check_attempts?: number }) {
+  const response = await razorpay(`orders/${encodeURIComponent(order.order_id)}/payments`);
+  const items: GatewayPayment[] = Array.isArray(response.items) ? response.items : [];
+  if (items.length > 20) throw new Error('Order has too many payment attempts; manual review required');
+  let result = 'initiated';
+  for (const item of items.sort((a, b) => Number(b.status === 'captured') - Number(a.status === 'captured'))) {
+    if (typeof item.id !== 'string') continue;
+    const observed = await recordPayment(order.order_id, item.id);
+    if (observed === 'paid' || observed === 'duplicate') result = observed;
+    else if (result !== 'paid' && result !== 'duplicate') result = observed;
+  }
+  const attempts = Math.min((order.check_attempts || 0) + 1, 8);
+  const nextMinutes = result === 'paid' ? 60 : Math.min(15, 2 ** Math.max(0, attempts - 1));
+  const { error } = await admin.from('registration_payment_orders').update({
+    last_checked_at: new Date().toISOString(), check_attempts: attempts,
+    next_check_at: new Date(Date.now() + nextMinutes * 60_000).toISOString(),
+    updated_at: new Date().toISOString(),
+  }).eq('order_id', order.order_id);
+  if (error) throw error;
+  return result;
+}
+async function paymentState(userId: string, refresh: boolean) {
+  const { data: registration, error: paymentError } = await admin.from('registration_payments')
+    .select('status,razorpay_order_id,razorpay_payment_id,paid_at').eq('user_id', userId).maybeSingle();
+  if (paymentError) throw paymentError;
+  if (registration?.status === 'paid') return {
+    status: 'paid', state: 'successful', canPay: false,
+    orderId: registration.razorpay_order_id, paymentId: registration.razorpay_payment_id,
+    paidAt: registration.paid_at, amount, currency: 'INR',
+  };
+  if (registration?.status === 'comped') return { status: 'comped', state: 'successful', canPay: false };
+  const { data: orders, error: ordersError } = await admin.from('registration_payment_orders')
+    .select('order_id,gateway_status,last_checked_at,next_check_at,check_attempts,created_at')
+    .eq('user_id', userId).is('paid_at', null).order('created_at', { ascending: false }).limit(3);
+  if (ordersError) throw ordersError;
+  let checkingError = false;
+  for (const order of orders || []) {
+    const due = !order.last_checked_at || Date.parse(order.next_check_at) <= Date.now();
+    const manualAllowed = !order.last_checked_at || Date.now() - Date.parse(order.last_checked_at) >= 20_000;
+    if (!due && (!refresh || !manualAllowed)) continue;
+    try {
+      const observed = await reconcileOrder(order);
+      if (observed === 'paid') return paymentState(userId, false);
+    } catch (error) {
+      console.error('Payment reconciliation delayed', order.order_id, error);
+      const { error: recordError } = await admin.rpc('record_payment_reconcile_failure', { p_order_id: order.order_id });
+      if (recordError) throw recordError;
+      checkingError = true;
+    }
+  }
+  const latest = orders?.find((order) => ['processing', 'verification_pending', 'unknown'].includes(order.gateway_status)) || orders?.[0];
+  const { data: updated } = latest ? await admin.from('registration_payment_orders')
+    .select('gateway_status,last_checked_at').eq('order_id', latest.order_id).single() : { data: null };
+  const state = checkingError ? 'verification_pending' : updated?.gateway_status || 'not_initiated';
+  return {
+    status: 'pending', state, checkoutEnabled: true,
+    canPay: !checkingError && ['not_initiated', 'initiated', 'failed', 'cancelled', 'expired'].includes(state),
+    orderId: latest?.order_id || null, amount, currency: 'INR',
+    lastCheckedAt: updated?.last_checked_at || null,
+  };
 }
 
 Deno.serve(async (request) => {
@@ -65,24 +142,31 @@ Deno.serve(async (request) => {
   } });
   if (request.method !== 'POST') return reply(origin, 405, { error: 'Method not allowed.' });
   const raw = await request.text();
-  if (encoder.encode(raw).length > 8192) return reply(origin, 413, { error: 'Request too large.' });
+  if (encoder.encode(raw).length > 65_536) return reply(origin, 413, { error: 'Request too large.' });
   try {
     const endpoint = new URL(request.url).searchParams.get('action');
     if (endpoint === 'webhook') {
       if (!await loadConfig()) return reply(null, 503, { error: 'Payments are unavailable.' });
-      if (!webhookSecret || !equal(await hmac(webhookSecret, raw), request.headers.get('x-razorpay-signature') || '')) return reply(null, 401, { error: 'Invalid signature.' });
+      if (!webhookSecret || !equal(await hmac(webhookSecret, raw), request.headers.get('x-razorpay-signature') || ''))
+        return reply(null, 401, { error: 'Invalid signature.' });
       const event = JSON.parse(raw);
-      if (event.event === 'payment.captured' || event.event === 'order.paid') {
-        const payment = event.payload?.payment?.entity;
-        if (payment?.id && payment?.order_id && !(await confirm(payment.order_id, payment.id))) return reply(null, 409, { error: 'Payment not reconciled.' });
-        if (event.event === 'order.paid' && !payment?.id) {
-          const orderId = event.payload?.order?.entity?.id;
-          if (typeof orderId === 'string') {
-            const payments = await razorpay(`orders/${encodeURIComponent(orderId)}/payments`);
-            for (const item of payments.items || []) if (item.status === 'captured' && await confirm(orderId, item.id)) return reply(null, 200, { ok: true });
-            return reply(null, 409, { error: 'Payment not reconciled.' });
-          }
-        }
+      const eventId = request.headers.get('x-razorpay-event-id');
+      if (!eventId) return reply(null, 400, { error: 'Missing event id.' });
+      const payment = event.payload?.payment?.entity;
+      const refund = event.payload?.refund?.entity;
+      const paymentId = payment?.id || refund?.payment_id;
+      let orderId = payment?.order_id || event.payload?.order?.entity?.id;
+      if (!orderId && paymentId && refund) {
+        const source = await razorpay(`payments/${encodeURIComponent(paymentId)}`);
+        orderId = source.order_id;
+      }
+      if (paymentId && orderId) {
+        await recordPayment(orderId, paymentId, { id: eventId, type: event.event });
+      } else if (event.event === 'order.paid' && orderId) {
+        const payments = await razorpay(`orders/${encodeURIComponent(orderId)}/payments`);
+        const captured = (payments.items || []).find((item: GatewayPayment) => item.status === 'captured');
+        if (!captured?.id) return reply(null, 409, { error: 'Capture not available yet.' });
+        await recordPayment(orderId, captured.id, { id: eventId, type: event.event });
       }
       return reply(null, 200, { ok: true });
     }
@@ -94,48 +178,65 @@ Deno.serve(async (request) => {
     const { data: profile } = await admin.from('member_profiles').select('id').eq('id', userId).maybeSingle();
     const { data: privateDetails } = await admin.from('member_private').select('user_id').eq('user_id', userId).maybeSingle();
     if (!profile || !privateDetails) return reply(origin, 403, { error: 'Complete your profile first.' });
-    const { data: adminRole, error: adminRoleError } = await admin.from('member_admins').select('user_id').eq('user_id', userId).maybeSingle();
-    if (adminRoleError) throw adminRoleError;
-    if (adminRole) return reply(origin, 200, { status: 'exempt' });
+    const { data: adminRole, error: adminError } = await admin.from('member_admins').select('user_id').eq('user_id', userId).maybeSingle();
+    if (adminError) throw adminError;
+    if (adminRole && endpoint !== 'admin_reconcile') return reply(origin, 200, { status: 'exempt', state: 'successful', canPay: false });
     if (!await loadConfig()) return reply(origin, 503, { error: 'Payments are unavailable.' });
-    const { data: current, error: currentError } = await admin.from('registration_payments').select('status').eq('user_id', userId).maybeSingle();
-    if (currentError) throw currentError;
-    if (current?.status === 'paid') return reply(origin, 200, { status: 'paid' });
-    if (current?.status === 'comped' && (endpoint === 'create' || endpoint === 'redeem')) return reply(origin, 200, { status: 'comped' });
-    if (endpoint === 'redeem') {
-      const code = JSON.parse(raw)?.code;
-      if (typeof code !== 'string' || code.length < 1 || code.length > 80) return reply(origin, 400, { error: 'Enter a valid code.' });
-      const { data: redeemed, error: redeemError } = await admin.rpc('redeem_registration_coupon', { p_user_id: userId, p_code: code });
-      if (redeemError) throw redeemError;
-      return redeemed ? reply(origin, 200, { status: 'comped' }) : reply(origin, 400, { error: 'That code is not valid.' });
+    if (endpoint === 'admin_reconcile') {
+      if (!adminRole) return reply(origin, 403, { error: 'Admin access required.' });
+      const input = JSON.parse(raw || '{}');
+      if (typeof input.orderId !== 'string' || input.orderId.length > 150) return reply(origin, 400, { error: 'Invalid order.' });
+      const { data: target } = await admin.from('registration_payment_orders').select('order_id,user_id,check_attempts,last_checked_at')
+        .eq('order_id', input.orderId).maybeSingle();
+      if (!target) return reply(origin, 404, { error: 'Order not found.' });
+      if (target.last_checked_at && Date.now() - Date.parse(target.last_checked_at) < 20_000)
+        return reply(origin, 429, { error: 'Checked recently. Wait a moment.' });
+      const result = await reconcileOrder(target);
+      await admin.from('registration_payment_audit').insert({
+        actor_id: userId, user_id: target.user_id, order_id: target.order_id,
+        action: 'admin_reconcile', detail: { result },
+      });
+      return reply(origin, 200, { result });
     }
-    if (endpoint === 'status') {
-      const { data: orders } = await admin.from('registration_payment_orders').select('order_id').eq('user_id', userId).is('paid_at', null).order('created_at', { ascending: false }).limit(100);
-      for (const row of orders || []) {
-        const payments = await razorpay(`orders/${encodeURIComponent(row.order_id)}/payments`);
-        for (const payment of payments.items || []) if (payment.status === 'captured' && await confirm(row.order_id, payment.id)) return reply(origin, 200, { status: 'paid' });
-      }
-      return reply(origin, 200, { status: current?.status === 'comped' ? 'comped' : 'pending', checkoutEnabled });
-    }
+    if (endpoint === 'status' || endpoint === 'refresh') return reply(origin, 200, await paymentState(userId, endpoint === 'refresh'));
     if (endpoint === 'verify') {
-      const input = JSON.parse(raw);
+      const input = JSON.parse(raw || '{}');
       const { orderId, paymentId, signature } = input;
-      if (![orderId, paymentId, signature].every((value) => typeof value === 'string' && value.length < 150)) return reply(origin, 400, { error: 'Invalid payment response.' });
+      if (![orderId, paymentId, signature].every((value) => typeof value === 'string' && value.length < 150))
+        return reply(origin, 400, { error: 'Invalid payment response.' });
       const { data: owned } = await admin.from('registration_payment_orders').select('user_id').eq('order_id', orderId).maybeSingle();
-      if (owned?.user_id !== userId || !equal(await hmac(keySecret, `${orderId}|${paymentId}`), signature)) return reply(origin, 403, { error: 'Payment could not be verified.' });
-      return reply(origin, await confirm(orderId, paymentId) ? 200 : 202, { status: (await admin.from('registration_payments').select('status').eq('user_id', userId).single()).data?.status || 'pending' });
+      if (owned?.user_id !== userId || !equal(await hmac(keySecret, `${orderId}|${paymentId}`), signature))
+        return reply(origin, 403, { error: 'Payment could not be verified.' });
+      await recordPayment(orderId, paymentId);
+      return reply(origin, 200, await paymentState(userId, false));
+    }
+    if (endpoint === 'redeem') {
+      const code = JSON.parse(raw || '{}')?.code;
+      if (typeof code !== 'string' || code.length < 1 || code.length > 80)
+        return reply(origin, 400, { error: 'Enter a valid code.' });
+      const before = await paymentState(userId, false);
+      if (!before.canPay) return reply(origin, 409, { error: 'A payment is being checked. Please wait before applying a code.' });
+      const { data, error } = await admin.rpc('redeem_registration_coupon', { p_user_id: userId, p_code: code });
+      if (error) throw error;
+      return data ? reply(origin, 200, { status: 'comped', state: 'successful' })
+        : reply(origin, 400, { error: 'That code is not valid.' });
     }
     if (endpoint !== 'create') return reply(origin, 404, { error: 'Unknown action.' });
-    if (!checkoutEnabled) return reply(origin, 503, { error: 'Payments are opening soon.' });
-    const { data: recent } = await admin.from('registration_payment_orders').select('order_id,created_at').eq('user_id', userId).is('paid_at', null).order('created_at', { ascending: false }).limit(1).maybeSingle();
-    if (recent && Date.now() - new Date(recent.created_at).getTime() < 15 * 60_000) return reply(origin, 200, { keyId, orderId: recent.order_id, amount, currency: 'INR' });
-    const order = await razorpay('orders', 'POST', { amount, currency: 'INR', receipt: crypto.randomUUID(), notes: { purpose: 'AXOLOTL registration' } });
+    const state = await paymentState(userId, false);
+    if (state.status === 'paid' || state.status === 'comped') return reply(origin, 200, state);
+    if (!state.canPay) return reply(origin, 409, { error: 'A transaction may still be processing. Check payment status before trying again.' });
+    if (state.orderId) return reply(origin, 200, { keyId, orderId: state.orderId, amount, currency: 'INR' });
+    const order = await razorpay('orders', 'POST', {
+      amount, currency: 'INR', receipt: crypto.randomUUID(), notes: { purpose: 'AXOLOTL registration' },
+    });
     if (order.amount !== amount || order.currency !== 'INR' || !order.id) throw new Error('Invalid order response');
-    const { error: insertError } = await admin.from('registration_payment_orders').insert({ order_id: order.id, user_id: userId, amount_paise: amount });
+    const { error: insertError } = await admin.from('registration_payment_orders').insert({
+      order_id: order.id, user_id: userId, amount_paise: amount,
+    });
     if (insertError) throw insertError;
     return reply(origin, 200, { keyId, orderId: order.id, amount, currency: 'INR' });
   } catch (error) {
     console.error('Payment function error', error);
-    return reply(origin, 503, { error: 'Payment is still pending. Please try again shortly.' });
+    return reply(origin, 503, { error: 'Payment status could not be confirmed. Please check again shortly; do not pay again if money was deducted.' });
   }
 });

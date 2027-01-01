@@ -171,4 +171,25 @@ test('direct table writes and anonymous RPC calls are denied', async () => {
   finally { await db.exec('reset role;'); }
 });
 
+test('keyword migration enforces distinct keywords and filters submitted games', async () => {
+  const migration = await readFile(new URL('../supabase/migrations/20270102006000_showdown_keywords.sql', import.meta.url), 'utf8');
+  await db.exec(migration);
+  await db.exec("update public.showdown_schedule set submissions_end_at=null,voting_start_at=null,voting_end_at=null");
+  const keywordEntry = { ...entry, keywords: ['Puzzle', 'Pixel Art', 'Co-op'] };
+  await assert.rejects(asUser(maker, 'select public.submit_showdown_keyword_game($1::jsonb)',
+    [JSON.stringify({ ...keywordEntry, keywords: ['Puzzle', 'puzzle', 'Co-op'] })]), /unique/);
+  await assert.rejects(asUser(maker, 'select public.submit_showdown_keyword_game($1::jsonb)',
+    [JSON.stringify({ ...keywordEntry, keywords: ['Puzzle', 'Co-op'] })]), /at least three/);
+  await assert.rejects(asUser(maker, 'select public.submit_showdown_keyword_game($1::jsonb)',
+    [JSON.stringify({ ...keywordEntry, keywords: ['Puzzle', '<script>', 'Co-op'] })]), /meaningful/);
+  await asUser(maker, 'select public.submit_showdown_keyword_game($1::jsonb)', [JSON.stringify(keywordEntry)]);
+  const filtered = await asUser(voter, "select public.showdown_keyword_snapshot(0,24,'',array['puzzle','co-op'],'earliest') as data");
+  assert.equal(filtered.rows[0].data.total, 1);
+  assert.equal(filtered.rows[0].data.games[0].keywords.length, 3);
+  const empty = await asUser(voter, "select public.showdown_keyword_snapshot(0,24,'',array['horror'],'earliest') as data");
+  assert.equal(empty.rows[0].data.total, 0);
+  await assert.rejects(asUser(maker, 'select public.submit_showdown_game($1::jsonb)', [JSON.stringify(entry)]), /permission denied/);
+  await assert.rejects(asUser(voter, "insert into public.showdown_keywords(name,normalized) values('Spam','spam')"), /permission denied/);
+});
+
 test.after(async () => { await db.close(); });

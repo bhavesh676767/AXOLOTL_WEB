@@ -3,10 +3,12 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowDownToLine, Ban, Pencil, RefreshCw, Search, VolumeX, X } from 'lucide-react';
 import { downloadRegistrations, loadAdminModeration, loadAdminRegistrations, moderateMember } from '../lib/adminRegistrations';
 import { skillLevels } from '../lib/profile';
+import AdminPayments from './AdminPayments';
+import AdminEventControls from './AdminEventControls';
 
 const date = (value) => value ? new Date(value).toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' }) : '—';
 
-export default function AdminRegistrations({ currentUserId }) {
+function RegistrationList({ currentUserId }) {
   const queryClient = useQueryClient();
   const registrationsQuery = useQuery({ queryKey: ['adminRegistrations', currentUserId], queryFn: () => Promise.all([loadAdminRegistrations(), loadAdminModeration()]), staleTime: 5 * 60_000, refetchOnWindowFocus: true });
   const [rows, status] = registrationsQuery.data || [[], {}];
@@ -88,4 +90,9 @@ export default function AdminRegistrations({ currentUserId }) {
       <div className="mt-6 flex justify-end gap-2"><button type="button" onClick={() => setDialog(null)} disabled={saving} className="min-h-11 rounded-full border border-[#171717] px-5 text-sm font-bold">Cancel</button><button type="submit" disabled={saving || dialog.reason.trim().length < 3} className="min-h-11 rounded-full bg-[#171717] px-6 text-sm font-bold text-white disabled:opacity-50">{saving ? 'Saving…' : `Confirm ${dialog.action}`}</button></div>
     </form></div>}
   </section>;
+}
+
+export default function AdminRegistrations({ currentUserId }) {
+  const [view, setView] = useState('registrations');
+  return <><div role="tablist" aria-label="Admin sections" className="mt-7 flex flex-wrap gap-2">{[['registrations', 'Registrations'], ['payments', 'Payments'], ['event', 'Event controls']].map(([key, label]) => <button key={key} type="button" role="tab" aria-selected={view === key} onClick={() => setView(key)} className={`min-h-11 rounded-full border-2 border-[#171717] px-5 text-sm font-bold transition-colors ${view === key ? 'bg-[#111317] text-white' : 'bg-white hover:bg-[#eee9e0]'}`}>{label}</button>)}</div>{view === 'payments' ? <AdminPayments userId={currentUserId} /> : view === 'event' ? <AdminEventControls userId={currentUserId} /> : <RegistrationList currentUserId={currentUserId} />}</>;
 }

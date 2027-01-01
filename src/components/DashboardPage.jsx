@@ -1,7 +1,9 @@
-import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
+import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check, ChevronDown, ChevronRight, CircleHelp, Copy, Crown, Flame, Home, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Pencil, Presentation, ShieldCheck, Sparkles, Target, UserPlus, UsersRound, X } from 'lucide-react';
 import AssemblyChat from './AssemblyChat';
+import { DashboardAnnouncements, DashboardPromptCard, NotificationBell, PromptPage } from './EventFeatures';
+import { loadEventSnapshot } from '../lib/eventContent';
 const AdminRegistrations = lazy(() => import('./AdminRegistrations'));
 const RegistrationPayment = lazy(() => import('./RegistrationPayment'));
 const ShowdownPage = lazy(() => import('./ShowdownPage'));
@@ -150,6 +152,15 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
   const assembly = route === '#assembly';
   const submission = route === '#submission';
   const admin = route === '#admin' && profile.is_admin;
+  const promptRoute = route === '#prompt';
+  const eventQuery = useQuery({ queryKey: ['eventPublic', user.id], queryFn: ({ signal }) => loadEventSnapshot(signal),
+    staleTime: 60_000, refetchInterval: 120_000, refetchOnWindowFocus: true });
+  const refreshEvent = useCallback(() => queryClient.invalidateQueries({ queryKey: ['eventPublic', user.id] }), [queryClient, user.id]);
+  const markAnnouncements = async (ids, dismiss) => {
+    const { error: markError } = await supabase.rpc('mark_event_announcements', { p_ids: ids, p_dismiss: dismiss });
+    if (markError) { setError('Could not update announcements. Please retry.'); return; }
+    refreshEvent();
+  };
   const hasPendingRequest = (memberId) => teamData.requests.some((request) => request.status === 'pending' && ((request.sender_id === user.id && request.recipient_id === memberId) || (request.recipient_id === user.id && request.sender_id === memberId)));
   useLayoutEffect(() => {
     const list = memberListRef.current;
@@ -277,7 +288,7 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
       <aside aria-label="Dashboard navigation panel" aria-hidden={!wideScreen && !drawerOpen} className={`dashboard-sidebar fixed inset-y-0 left-0 z-50 flex w-[min(84vw,280px)] shrink-0 flex-col bg-[#111317] px-3 py-6 text-white shadow-2xl transition-[transform,width,visibility] duration-300 ease-out lg:sticky lg:top-0 lg:h-screen lg:visible lg:translate-x-0 lg:shadow-none ${drawerOpen ? 'visible translate-x-0' : 'invisible -translate-x-full'} ${sidebarExpanded ? 'lg:w-[280px]' : 'lg:w-[92px]'}`}>
         <div className={`flex items-center justify-between gap-1 ${sidebarExpanded ? '' : 'lg:justify-center'}`}><button type="button" onClick={() => go('')} aria-label="Visit AXOLOTL site" className={`min-w-0 items-center rounded-xl px-1 py-1 text-left focus-visible:outline-2 focus-visible:outline-white ${sidebarExpanded ? 'flex' : 'flex lg:hidden'}`}><span className="truncate font-chello text-[1.7rem] leading-none">AXOLOTL</span></button><button type="button" onClick={() => setDrawerOpen(false)} aria-label="Close navigation" className="rounded-lg p-1.5 hover:bg-white/10 lg:hidden"><X className="h-5 w-5" /></button><button type="button" onClick={() => setSidebarExpanded((expanded) => !expanded)} aria-label={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'} title={sidebarExpanded ? 'Collapse sidebar' : 'Expand sidebar'} className="hidden rounded-lg p-1.5 text-white/55 transition hover:bg-white/10 hover:text-white lg:flex">{sidebarExpanded ? <PanelLeftClose className="h-5 w-5" /> : <PanelLeftOpen className="h-5 w-5" />}</button></div>
         <nav aria-label="Dashboard" className="mt-10 flex flex-col gap-2">
-          <button type="button" onClick={() => go('#projects')} title="Home" aria-label="Home" aria-current={!assembly && !submission && !admin ? 'page' : undefined} className={`flex min-h-[52px] items-center gap-3 rounded-[14px] px-4 text-left text-[17px] font-medium transition ${sidebarExpanded ? '' : 'lg:justify-center'} ${!assembly && !submission && !admin ? 'bg-white text-[#111317]' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}><Home className="h-[22px] w-[22px] shrink-0" /><span className={sidebarExpanded ? '' : 'lg:hidden'}>Home</span></button>
+          <button type="button" onClick={() => go('#projects')} title="Home" aria-label="Home" aria-current={!assembly && !submission && !admin && !promptRoute ? 'page' : undefined} className={`flex min-h-[52px] items-center gap-3 rounded-[14px] px-4 text-left text-[17px] font-medium transition ${sidebarExpanded ? '' : 'lg:justify-center'} ${!assembly && !submission && !admin && !promptRoute ? 'bg-white text-[#111317]' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}><Home className="h-[22px] w-[22px] shrink-0" /><span className={sidebarExpanded ? '' : 'lg:hidden'}>Home</span></button>
           <button type="button" onClick={() => go('#assembly')} title="Assembly" aria-label="Assembly" aria-current={assembly ? 'page' : undefined} className={`flex min-h-[52px] items-center gap-3 rounded-[14px] px-4 text-left text-[17px] font-medium transition ${sidebarExpanded ? '' : 'lg:justify-center'} ${assembly ? 'bg-white text-[#111317]' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}><UsersRound className="h-[22px] w-[22px] shrink-0" /><span className={sidebarExpanded ? '' : 'lg:hidden'}>Assembly</span></button>
           {showIntro && <p role="status" className={`rounded-lg bg-white/10 px-3 py-2 text-[11px] leading-4 text-white/80 ${sidebarExpanded ? 'hidden lg:block' : 'hidden'}`}>Find builders and chat here.</p>}
           <button type="button" onClick={() => go('#submission')} title="Showdown" aria-label="Showdown" aria-current={submission ? 'page' : undefined} className={`flex min-h-[52px] items-center gap-3 rounded-[14px] px-4 text-left text-[17px] font-medium transition ${sidebarExpanded ? '' : 'lg:justify-center'} ${submission ? 'bg-white text-[#111317]' : 'text-white/80 hover:bg-white/10 hover:text-white'}`}><Presentation className="h-[22px] w-[22px] shrink-0" /><span className={sidebarExpanded ? '' : 'lg:hidden'}>Showdown</span></button>
@@ -287,10 +298,10 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
       </aside>
 
       <div className="dashboard-content min-w-0 flex-1 px-4 py-7 sm:px-7 lg:px-10 lg:py-10">
-        <header className="dashboard-header flex flex-wrap items-start justify-between gap-3"><h1 className="font-malevice font-black text-[clamp(2.8rem,5vw,4.75rem)] leading-[1.05]">{submission ? 'SHOWDOWN.' : assembly ? 'ASSEMBLY.' : admin ? 'ADMIN.' : <><span className="dashboard-greeting-comma">HEY,</span> {profile.full_name.split(' ')[0].toUpperCase()}.</>}</h1><button type="button" onClick={() => navigateTo('')} className="inline-flex min-h-9 items-center gap-1.5 px-1 py-2 text-[17px] font-semibold transition hover:text-[#0b807b]">Visit site <ArrowRight className="h-5 w-5" /></button></header>
+        <header className="dashboard-header flex flex-wrap items-start justify-between gap-3"><h1 className="font-malevice font-black text-[clamp(2.8rem,5vw,4.75rem)] leading-[1.05]">{promptRoute ? 'THE PROMPT.' : submission ? 'SHOWDOWN.' : assembly ? 'ASSEMBLY.' : admin ? 'ADMIN.' : <><span className="dashboard-greeting-comma">HEY,</span> {profile.full_name.split(' ')[0].toUpperCase()}.</>}</h1><div className="flex items-center gap-3"><NotificationBell announcements={eventQuery.data?.announcements || []} onMark={markAnnouncements} /><button type="button" onClick={() => navigateTo('')} className="inline-flex min-h-9 items-center gap-1.5 px-1 py-2 text-[17px] font-semibold transition hover:text-[#0b807b]">Visit site <ArrowRight className="h-5 w-5" /></button></div></header>
 
-        <Suspense fallback={null}>{!['paid', 'comped', 'exempt'].includes(payment?.status) && <div className="mt-6"><RegistrationPayment user={user} onPaid={onPaymentConfirmed} compact /></div>}
-        {admin ? <AdminRegistrations currentUserId={user.id} /> : submission ? <ShowdownPage user={user} profile={profile} payment={payment} /> : assembly ? <div className="mt-7">
+        <Suspense fallback={null}>{!['paid', 'comped', 'exempt'].includes(payment?.status) && !promptRoute && <div className="mt-6"><RegistrationPayment user={user} onPaid={onPaymentConfirmed} compact /></div>}
+        {promptRoute ? <PromptPage snapshot={eventQuery.data} /> : admin ? <AdminRegistrations currentUserId={user.id} /> : submission ? <ShowdownPage user={user} profile={profile} payment={payment} /> : assembly ? <div className="mt-7">
           <div className="flex items-end justify-between gap-3"><div><h2 className="text-lg font-extrabold">Meet the builders</h2></div><span className="rounded-full bg-[#e9efd6] px-3 py-1.5 text-[11px] font-extrabold text-[#536d32]">{members.length}{directoryQuery.hasNextPage ? '+' : ''} shown</span></div>
           <div className="mt-4 grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
             <label className="block max-w-sm"><span className="sr-only">Search builders</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search builders" className="w-full rounded-[14px] border-2 border-[#171717] bg-white px-4 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#0b6a6d]" /></label>
@@ -303,7 +314,9 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
             </section>
             {(wideScreen || mobileView === 'chat') && <div className="lg:sticky lg:top-6"><AssemblyChat user={user} members={members} activeBuilders={activeBuilders} /></div>}
           </div>
-        </div> : <div className="mt-7">
+        </div> : <div className="mt-7 space-y-5">
+          <DashboardPromptCard snapshot={eventQuery.data} refresh={refreshEvent} />
+          <DashboardAnnouncements announcements={eventQuery.data?.announcements || []} onMark={markAnnouncements} />
           <div className="dashboard-top-grid grid gap-4 md:grid-cols-2 xl:grid-cols-3 lg:gap-5">
             <section className="min-h-[185px] rounded-[22px] border-[2px] border-[#171717] bg-[#FFE585] p-7">
               <h2 className="text-[20px] font-semibold">The event</h2>

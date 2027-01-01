@@ -106,6 +106,12 @@ function GameEditor({ initial, team, userName, onSaved, onEditing }) {
   const [coverPreview, setCoverPreview] = useState('');
   const [crop, setCrop] = useState({ zoom: 100, x: 50, y: 50 });
   const latest = useRef(entry);
+  useEffect(() => {
+    if (!preview && !confirmSubmit) return undefined;
+    const close = (event) => { if (event.key === 'Escape') { setPreview(false); setConfirmSubmit(false); } };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [preview, confirmSubmit]);
   useEffect(() => { if (!dirty && initial) setEntry({ ...empty, ...initial }); }, [initial?.updated_at, dirty]);
   useEffect(() => {
     if (!coverFile) { setCoverPreview(''); return undefined; }
@@ -240,7 +246,7 @@ function AdminPanel({ schedule, refresh }) {
 
 function GameCard({ game, phase, mine, voted, eligible, resultsPublished, onVote, onReport, busy }) {
   const [open, setOpen] = useState(false);
-  return <article className="min-w-0 overflow-hidden rounded-[22px] border-2 border-[#171717] bg-white transition-transform duration-200 hover:-translate-y-0.5"><img src={mediaUrl(game.banner_path)} alt={`${game.title} cover`} className="aspect-video w-full object-cover" loading="lazy" />
+  return <article className="min-w-0 overflow-hidden rounded-[22px] border-2 border-[#171717] bg-white motion-safe:transition-transform motion-safe:duration-200 motion-safe:hover:-translate-y-0.5"><img src={mediaUrl(game.banner_path)} alt={`${game.title} cover`} className="aspect-video w-full object-cover" loading="lazy" />
     <div className="p-5"><div className="flex items-start justify-between gap-2"><h3 className="break-words font-malevice text-2xl font-black leading-tight">{game.title}</h3>{voted && <Check aria-label="Your vote" className="h-5 w-5 shrink-0 text-[#087b78]" />}</div>
       <p className="mt-1 text-xs font-bold text-[#526258]">{game.team_name || 'Solo'} · {game.contributors?.join(', ')}</p><p className="mt-3 break-words text-sm leading-6">{game.short_description}</p>
       <button onClick={() => setOpen(!open)} aria-expanded={open} className="mt-2 text-xs font-bold underline">{open ? 'Less detail' : 'More detail'}</button>
@@ -267,6 +273,12 @@ export default function ShowdownPage({ user, profile }) {
   const [reportReason, setReportReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  useEffect(() => {
+    if (!voteTarget && !reportTarget) return undefined;
+    const close = (event) => { if (event.key === 'Escape') { setVoteTarget(null); setReportTarget(null); } };
+    document.addEventListener('keydown', close);
+    return () => document.removeEventListener('keydown', close);
+  }, [voteTarget, reportTarget]);
   const refresh = useCallback(async () => {
     try { setData(await snapshot(page, filters)); setError(''); }
     catch (failure) { setError(friendly(failure)); }
@@ -281,13 +293,16 @@ export default function ShowdownPage({ user, profile }) {
   useEffect(() => {
     if (!data?.my_team?.id) return undefined;
     const channel = supabase.channel(`showdown-team-${data.my_team.id}`, { config: { presence: { key: user.id } } });
-    channel.on('presence', { event: 'sync' }, () => setEditors(Object.entries(channel.presenceState())
-      .filter(([id, states]) => id !== user.id && states.some((state) => state.editing))
-      .map(([, states]) => states[0]?.name || 'A teammate'))).subscribe((state) => {
+    channel.on('presence', { event: 'sync' }, () => {
+      setEditors(Object.entries(channel.presenceState())
+        .filter(([id, states]) => id !== user.id && states.some((state) => state.editing))
+        .map(([, states]) => states[0]?.name || 'A teammate'));
+      refresh();
+    }).subscribe((state) => {
       if (state === 'SUBSCRIBED') channel.track({ editing, name: profile.full_name });
     });
     return () => { supabase.removeChannel(channel); };
-  }, [data?.my_team?.id, user.id, profile.full_name, editing]);
+  }, [data?.my_team?.id, user.id, profile.full_name, editing, refresh]);
   const phase = useMemo(() => { void now; return phaseOf(data?.schedule); }, [data?.schedule, now]);
   const deadline = phase === 'submissions' ? data?.schedule?.submissions_end_at : phase === 'between' ? data?.schedule?.voting_start_at : phase === 'voting' ? data?.schedule?.voting_end_at : null;
   const remaining = deadline ? Math.max(0, Math.ceil((Date.parse(deadline) - now) / 1000)) : null;

@@ -346,6 +346,7 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
                 </div>
               </div>
               <button type="button" onClick={copyReferral} className="mt-4 inline-flex items-center gap-2 text-sm font-semibold text-[#171717] hover:underline"><Copy className="h-4 w-4" />{copied ? 'Copied invite link' : 'Copy invite link'}</button>
+              {payment?.status === 'paid' && payment.razorpay_payment_id && <details className="mt-3 text-xs"><summary className="cursor-pointer font-bold">Payment confirmation</summary><p className="mt-2">₹799 paid · {payment.paid_at ? new Date(payment.paid_at).toLocaleString('en-IN', { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST' : 'Confirmed'}</p><p className="mt-1 break-all">Payment reference: {payment.razorpay_payment_id}</p></details>}
             </section>
             <section className="min-h-[245px] rounded-[22px] border-[2px] border-[#171717] bg-[#151515] p-7 text-white">
               <h2 className="text-[20px] font-semibold">Jump in</h2>

@@ -22,7 +22,7 @@ export async function loadMyProfile(userId) {
     supabase.from('member_private').select('age,phone,dashboard_intro_seen,show_contact_preview').eq('user_id', userId).maybeSingle(),
     supabase.from('member_admins').select('user_id').eq('user_id', userId).maybeSingle(),
     supabase.rpc('my_access_status'),
-    supabase.from('registration_payments').select('status,paid_at').eq('user_id', userId).maybeSingle(),
+    supabase.from('registration_payments').select('status,paid_at,razorpay_order_id,razorpay_payment_id').eq('user_id', userId).maybeSingle(),
   ]);
   if (accessResult.data?.[0]?.banned) throw new Error('This account is banned. Contact the AXOLOTL team if you think this is a mistake.');
   const accessUnavailable = accessResult.error?.code === 'PGRST202';

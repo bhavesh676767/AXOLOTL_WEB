@@ -89,6 +89,10 @@ async function reconcileOrder(order: { order_id: string; check_attempts?: number
     updated_at: new Date().toISOString(),
   }).eq('order_id', order.order_id);
   if (error) throw error;
+  if (attempts >= 8 && ['processing', 'verification_pending', 'unknown'].includes(result)) {
+    const { error: reviewError } = await admin.rpc('flag_payment_reconcile_exhausted', { p_order_id: order.order_id });
+    if (reviewError) throw reviewError;
+  }
   return result;
 }
 async function paymentState(userId: string, refresh: boolean) {
@@ -170,6 +174,30 @@ Deno.serve(async (request) => {
       }
       return reply(null, 200, { ok: true });
     }
+    if (endpoint === 'reconcile_batch') {
+      const { data: cronSecret, error: cronError } = await admin.rpc('payment_reconcile_config');
+      if (cronError) console.error('Payment reconcile configuration unavailable', cronError.code, cronError.message);
+      if (cronError || !cronSecret || !equal(cronSecret, request.headers.get('x-reconcile-secret') || ''))
+        return reply(null, 401, { error: 'Unauthorized.' });
+      if (!await loadConfig()) return reply(null, 503, { error: 'Payments are unavailable.' });
+      const { data: due, error: dueError } = await admin.from('registration_payment_orders')
+        .select('order_id,check_attempts').is('paid_at', null)
+        .in('gateway_status', ['initiated', 'pending', 'processing', 'verification_pending', 'unknown'])
+        .lt('check_attempts', 8).lte('next_check_at', new Date().toISOString())
+        .order('next_check_at', { ascending: true }).limit(10);
+      if (dueError) throw dueError;
+      const results = await Promise.allSettled((due || []).map(async (order) => {
+        try { return await reconcileOrder(order); }
+        catch (error) {
+          console.error('Scheduled payment reconciliation delayed', order.order_id, error);
+          const { error: recordError } = await admin.rpc('record_payment_reconcile_failure', { p_order_id: order.order_id });
+          if (recordError) throw recordError;
+          return 'verification_pending';
+        }
+      }));
+      const errors = results.filter((result) => result.status === 'rejected').length;
+      return reply(null, errors ? 503 : 200, { checked: results.length, errors });
+    }
     const token = request.headers.get('authorization')?.match(/^Bearer (\S+)$/i)?.[1];
     if (!token) return reply(origin, 401, { error: 'Sign in required.' });
     const { data: identity, error: authError } = await admin.auth.getUser(token);
@@ -226,15 +254,32 @@ Deno.serve(async (request) => {
     if (state.status === 'paid' || state.status === 'comped') return reply(origin, 200, state);
     if (!state.canPay) return reply(origin, 409, { error: 'A transaction may still be processing. Check payment status before trying again.' });
     if (state.orderId) return reply(origin, 200, { keyId, orderId: state.orderId, amount, currency: 'INR' });
-    const order = await razorpay('orders', 'POST', {
-      amount, currency: 'INR', receipt: crypto.randomUUID(), notes: { purpose: 'AXOLOTL registration' },
+    const claimToken = crypto.randomUUID();
+    const { data: acquired, error: claimError } = await admin.rpc('acquire_payment_creation', {
+      p_user_id: userId, p_token: claimToken,
     });
-    if (order.amount !== amount || order.currency !== 'INR' || !order.id) throw new Error('Invalid order response');
-    const { error: insertError } = await admin.from('registration_payment_orders').insert({
-      order_id: order.id, user_id: userId, amount_paise: amount,
-    });
-    if (insertError) throw insertError;
-    return reply(origin, 200, { keyId, orderId: order.id, amount, currency: 'INR' });
+    if (claimError) throw claimError;
+    if (!acquired) return reply(origin, 409, { error: 'Checkout is being prepared on this account. Please wait a moment.' });
+    try {
+      const latest = await paymentState(userId, false);
+      if (latest.status === 'paid' || latest.status === 'comped') return reply(origin, 200, latest);
+      if (!latest.canPay) return reply(origin, 409, { error: 'A transaction may still be processing. Check payment status before trying again.' });
+      if (latest.orderId) return reply(origin, 200, { keyId, orderId: latest.orderId, amount, currency: 'INR' });
+      const order = await razorpay('orders', 'POST', {
+        amount, currency: 'INR', receipt: crypto.randomUUID(), notes: { purpose: 'AXOLOTL registration' },
+      });
+      if (order.amount !== amount || order.currency !== 'INR' || !order.id) throw new Error('Invalid order response');
+      const { error: insertError } = await admin.from('registration_payment_orders').insert({
+        order_id: order.id, user_id: userId, amount_paise: amount,
+      });
+      if (insertError) throw insertError;
+      return reply(origin, 200, { keyId, orderId: order.id, amount, currency: 'INR' });
+    } finally {
+      const { error: releaseError } = await admin.rpc('release_payment_creation', {
+        p_user_id: userId, p_token: claimToken,
+      });
+      if (releaseError) console.error('Payment creation claim release delayed', releaseError);
+    }
   } catch (error) {
     console.error('Payment function error', error);
     return reply(origin, 503, { error: 'Payment status could not be confirmed. Please check again shortly; do not pay again if money was deducted.' });

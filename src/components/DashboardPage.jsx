@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronRight, CircleHelp, Construction, Copy, Crown, Flame, Home, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Pencil, Presentation, ShieldCheck, Sparkles, Target, UserPlus, UsersRound, X } from 'lucide-react';
+import { ArrowRight, Check, ChevronRight, CircleHelp, Copy, Crown, Flame, Home, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Pencil, Presentation, ShieldCheck, Sparkles, Target, UserPlus, UsersRound, X } from 'lucide-react';
 import AssemblyChat from './AssemblyChat';
 import AdminRegistrations from './AdminRegistrations';
 import RegistrationPayment from './RegistrationPayment';

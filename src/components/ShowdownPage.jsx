@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { ArrowRight, Check, Clock3, ExternalLink, ImagePlus, Pencil, Send, UsersRound } from 'lucide-react';
+import { ArrowRight, Check, Clock3, ExternalLink, ImagePlus, Pencil, UsersRound } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
 const BANNER_WIDTH = 1200;
@@ -224,6 +224,7 @@ export default function ShowdownPage({ user, profile, payment, members }) {
   const vote = async (gameId) => { setBusyVote(gameId); setError(''); const result = await supabase.rpc('cast_showdown_vote', { p_game_id: gameId }); if (result.error) setError(result.error.message); else await refresh(); setBusyVote(''); };
   const names = (game) => game.team_id ? data.memberships.filter((row) => row.team_id === game.team_id).map((row) => members.find((person) => person.id === row.user_id)?.full_name || 'Builder').join(', ') : members.find((person) => person.id === game.submitter_id)?.full_name || 'Builder';
   const phaseLabel = { waiting: 'Coming soon', submissions: 'Submissions open', between: 'Submissions closed', voting: 'Voting open', finished: 'Results' }[phase];
+  if (!data) return <div className="mt-7 rounded-[22px] border-2 border-[#171717] bg-white p-6 text-sm">{error ? <><p role="alert">{error}</p><button onClick={refresh} className="mt-3 font-bold underline">Retry</button></> : 'Loading Showdown…'}</div>;
   return <div className="mt-7 grid min-w-0 gap-5">
     {profile.is_admin && <ScheduleControls schedule={data?.schedule} onSaved={refresh} />}
     <div className="flex flex-wrap items-center justify-between gap-3"><div><h2 className="font-malevice text-3xl font-black">THE SHOWDOWN.</h2><p className="mt-1 text-sm text-[#57645c]">Build it. Put it out there. Pick a favourite.</p></div><span className="rounded-full border-2 border-[#171717] bg-white px-4 py-2 text-xs font-bold">{phaseLabel || 'Loading…'}</span></div>

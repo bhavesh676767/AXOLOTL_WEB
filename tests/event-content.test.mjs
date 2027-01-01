@@ -27,8 +27,11 @@ test('prompt drafts stay private, schedules reveal on server time, announcements
       insert into public.member_admins values('${admin}');
     `);
     await db.exec(await readFile(new URL('../supabase/migrations/20270102005000_event_content.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20270102011000_prompt_structured_scoring.sql', import.meta.url), 'utf8'));
     await db.exec(`set request.jwt.claim.sub='${admin}'; set role authenticated;`);
     const document = { title: 'The secret theme', subtitle: 'Build a playful world', blocks: [{ type: 'heading', text: 'The secret theme' }, { type: 'paragraph', text: 'Make something wild.' }] };
+    await assert.rejects(db.query('select public.save_event_prompt_draft($1,$2,$3,$4)',
+      [JSON.stringify(document), JSON.stringify({ text_color: '#ffffff', gradient_start: '#ffe585' }), 'Reveal soon', 0]), /low-contrast/);
     const saved = await db.query('select public.save_event_prompt_draft($1,$2,$3,$4) as revision', [JSON.stringify(document), '{}', 'Reveal soon', 0]);
     assert.equal(saved.rows[0].revision, 1);
     await db.query('select public.manage_event_prompt($1,$2)', ['schedule', new Date(Date.now() + 60_000).toISOString()]);
@@ -43,6 +46,18 @@ test('prompt drafts stay private, schedules reveal on server time, announcements
     const published = await db.query('select public.event_prompt_document() as value');
     assert.equal(published.rows[0].value.document.title, 'The secret theme');
     await db.exec(`reset role; set request.jwt.claim.sub='${admin}'; set role authenticated;`);
+    const scored = { ...document, scoring_mode: 'weights', blocks: [
+      { type: 'deliverable', text: 'Playable game', description: 'Add an itch.io link', mandatory: true },
+      { type: 'criterion', text: 'Creativity', points: 60 },
+      { type: 'criterion', text: 'Polish', points: 40 },
+    ] };
+    await assert.rejects(db.query('select public.save_event_prompt_draft($1,$2,$3,$4)',
+      [JSON.stringify({ ...scored, blocks: scored.blocks.slice(0, 2) }), '{}', 'Reveal soon', 2]), /Invalid prompt document/);
+    await db.query('select public.save_event_prompt_draft($1,$2,$3,$4)',
+      [JSON.stringify(scored), '{}', 'Reveal soon', 2]);
+    const unchanged = await db.query('select public.event_prompt_document() as value');
+    assert.equal(unchanged.rows[0].value.document.title, 'The secret theme');
+    assert.equal(unchanged.rows[0].value.document.blocks.length, 2);
     const announcement = await db.query('select public.manage_event_announcement($1,$2,$3) as id', ['publish', null, JSON.stringify({ title: 'Welcome', description: 'The jam starts soon.', importance: 'important' })]);
     await db.exec(`reset role; set request.jwt.claim.sub='${member}'; set role authenticated;`);
     const visible = await db.query('select public.event_public_snapshot() as value');

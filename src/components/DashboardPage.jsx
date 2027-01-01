@@ -1,10 +1,11 @@
-import { useEffect, useRef, useState } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
+import { useInfiniteQuery, useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check, ChevronRight, CircleHelp, Copy, Crown, Flame, Home, LogOut, Menu, PanelLeftClose, PanelLeftOpen, Pencil, Presentation, ShieldCheck, Sparkles, Target, UserPlus, UsersRound, X } from 'lucide-react';
 import AssemblyChat from './AssemblyChat';
-import AdminRegistrations from './AdminRegistrations';
-import RegistrationPayment from './RegistrationPayment';
-import ShowdownPage from './ShowdownPage';
-import { avatarUrl, loadAssemblyCached, markDashboardIntroSeen, skillLevels } from '../lib/profile';
+const AdminRegistrations = lazy(() => import('./AdminRegistrations'));
+const RegistrationPayment = lazy(() => import('./RegistrationPayment'));
+const ShowdownPage = lazy(() => import('./ShowdownPage'));
+import { avatarUrl, markDashboardIntroSeen, skillLevels } from '../lib/profile';
 import { SocialLink } from '../lib/socialLinks';
 import { profileColorFor, profileTint } from '../lib/profileColor';
 import DefaultAvatar from './DefaultAvatar';
@@ -81,18 +82,34 @@ function TeamRequestsPanel({ user, requests, people, loading, error, onRespond, 
 }
 
 export default function DashboardPage({ user, profile, payment, onPaymentConfirmed, route, onSignOut, introSeen = true, onIntroSeen = () => {} }) {
+  const queryClient = useQueryClient();
   const ownProfile = { ...profile, registration_status: ['paid', 'comped', 'exempt'].includes(payment?.status) ? 'paid' : 'pending' };
-  const [members, setMembers] = useState([]);
-  const [loading, setLoading] = useState(false);
+  const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
+  useEffect(() => { const timer = window.setTimeout(() => setDebouncedSearch(search.trim()), 280); return () => window.clearTimeout(timer); }, [search]);
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
   const [mobileView, setMobileView] = useState('people');
   const [wideScreen, setWideScreen] = useState(() => window.matchMedia('(min-width: 768px)').matches);
   const [sidebarExpanded, setSidebarExpanded] = useState(() => window.localStorage.getItem('axolotl.sidebar.expanded') !== 'false');
   const [drawerOpen, setDrawerOpen] = useState(false);
-  const [teamData, setTeamData] = useState({ requests: [], people: {} });
-  const [teamDirectory, setTeamDirectory] = useState({});
-  const [teamLoading, setTeamLoading] = useState(true);
+  const directoryQuery = useInfiniteQuery({
+    queryKey: ['assembly', user.id, debouncedSearch], enabled: route === '#assembly',
+    initialPageParam: 0, staleTime: 5 * 60_000,
+    queryFn: async ({ pageParam, signal }) => {
+      const { data, error } = await supabase.rpc('assembly_directory_page', { p_offset: pageParam, p_page_size: 24, p_search: debouncedSearch }).abortSignal(signal);
+      if (error) throw new Error('Could not load the Assembly. Please retry.');
+      return data || [];
+    },
+    getNextPageParam: (last, all) => last.length === 24 ? all.length * 24 : undefined,
+  });
+  const members = directoryQuery.data?.pages.flat() || [];
+  const loading = directoryQuery.isPending;
+  const directoryError = directoryQuery.error?.message || '';
+  const requestsQuery = useQuery({ queryKey: ['teamRequests', user.id], queryFn: () => loadTeamRequests(user.id), staleTime: 30_000,
+    refetchOnWindowFocus: true });
+  const teamData = requestsQuery.data || { requests: [], people: {} };
+  const teamLoading = requestsQuery.isPending;
   const [teamError, setTeamError] = useState('');
   const [teamTarget, setTeamTarget] = useState(null);
   const [profileTarget, setProfileTarget] = useState(null);
@@ -144,40 +161,15 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
     return () => query.removeEventListener('change', update);
   }, []);
   useEffect(() => {
-    let active = true;
-    setLoading(true);
-    const refresh = () => loadAssemblyCached().then((data) => { if (active) { setMembers(data); setError(''); } })
-      .catch((failure) => { if (active) setError(failure.message); })
-      .finally(() => { if (active) setLoading(false); });
-    refresh();
-    const polling = window.setInterval(refresh, 60_000);
-    return () => { active = false; window.clearInterval(polling); };
-  }, [user.id]);
-  useEffect(() => {
-    let active = true;
-    const refresh = () => loadTeamRequests(user.id).then((data) => {
-      if (active) { setTeamData(data); setTeamError(''); }
-    }).catch((failure) => { if (active) setTeamError(failure.message); }).finally(() => { if (active) setTeamLoading(false); });
-    refresh();
-    const polling = window.setInterval(refresh, 60_000);
-    const channel = supabase.channel(`team-requests-${user.id}`)
-      .on('postgres_changes', { event: '*', schema: 'public', table: 'team_requests' }, refresh).subscribe();
-    return () => { active = false; window.clearInterval(polling); supabase.removeChannel(channel); };
-  }, [user.id]);
-  useEffect(() => {
-    let active = true;
-    const refresh = async () => {
-      const { data, error: directoryError } = await supabase.rpc('assembly_team_directory');
-      if (!active || directoryError) return;
-      setTeamDirectory(Object.fromEntries((data || []).map((member) => [member.user_id, member.team_name])));
-    };
-    refresh();
-    const timer = window.setInterval(refresh, 60_000);
-    return () => { active = false; window.clearInterval(timer); };
-  }, [user.id]);
+    const channel = supabase.channel(`team-requests-${user.id}`);
+    const refresh = () => queryClient.invalidateQueries({ queryKey: ['teamRequests', user.id] });
+    channel.on('postgres_changes', { event: '*', schema: 'public', table: 'team_requests', filter: `sender_id=eq.${user.id}` }, refresh)
+      .on('postgres_changes', { event: '*', schema: 'public', table: 'team_requests', filter: `recipient_id=eq.${user.id}` }, refresh).subscribe();
+    return () => { supabase.removeChannel(channel); };
+  }, [user.id, queryClient]);
   const sendRequest = async (note) => {
     const sent = await sendTeamRequest(user.id, teamTarget.id, note);
-    setTeamData((current) => ({ requests: [sent, ...current.requests], people: { ...current.people, [teamTarget.id]: teamTarget } }));
+    queryClient.setQueryData(['teamRequests', user.id], (current) => ({ requests: [sent, ...(current?.requests || [])], people: { ...current?.people, [teamTarget.id]: teamTarget } }));
     setTeamTarget(null);
   };
   const respondRequest = async (id, status) => {
@@ -185,7 +177,8 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
     setTeamError('');
     try {
       const updated = await respondToTeamRequest(id, status);
-      setTeamData((current) => ({ ...current, requests: current.requests.map((request) => request.id === id ? updated : request) }));
+      queryClient.setQueryData(['teamRequests', user.id], (current) => ({ ...current, requests: (current?.requests || []).map((request) => request.id === id ? updated : request) }));
+      if (status === 'accepted') queryClient.invalidateQueries({ queryKey: ['assembly', user.id] });
     } catch (failure) { setTeamError(failure.message); }
     finally { setTeamBusyId(''); }
   };
@@ -221,13 +214,14 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
       <div className="dashboard-content min-w-0 flex-1 px-4 py-7 sm:px-7 lg:px-10 lg:py-10">
         <header className="dashboard-header flex flex-wrap items-start justify-between gap-3"><h1 className="font-malevice font-black text-[clamp(2.8rem,5vw,4.75rem)] leading-[1.05]">{submission ? 'SHOWDOWN.' : assembly ? 'ASSEMBLY.' : admin ? 'ADMIN.' : <><span className="dashboard-greeting-comma">HEY,</span> {profile.full_name.split(' ')[0].toUpperCase()}.</>}</h1><button type="button" onClick={() => navigateTo('')} className="inline-flex min-h-9 items-center gap-1.5 px-1 py-2 text-[17px] font-semibold transition hover:text-[#0b807b]">Visit site <ArrowRight className="h-5 w-5" /></button></header>
 
-        {!['paid', 'comped', 'exempt'].includes(payment?.status) && <div className="mt-6"><RegistrationPayment user={user} onPaid={onPaymentConfirmed} compact /></div>}
-        {admin ? <AdminRegistrations currentUserId={user.id} /> : submission ? <ShowdownPage user={user} profile={profile} payment={payment} members={members} /> : assembly ? <div className="mt-7">
-          <div className="flex items-end justify-between gap-3"><div><h2 className="text-lg font-extrabold">Meet the builders</h2></div><span className="rounded-full bg-[#e9efd6] px-3 py-1.5 text-[11px] font-extrabold text-[#536d32]">{members.length} members</span></div>
+        <Suspense fallback={null}>{!['paid', 'comped', 'exempt'].includes(payment?.status) && <div className="mt-6"><RegistrationPayment user={user} onPaid={onPaymentConfirmed} compact /></div>}
+        {admin ? <AdminRegistrations currentUserId={user.id} /> : submission ? <ShowdownPage user={user} profile={profile} payment={payment} /> : assembly ? <div className="mt-7">
+          <div className="flex items-end justify-between gap-3"><div><h2 className="text-lg font-extrabold">Meet the builders</h2></div><span className="rounded-full bg-[#e9efd6] px-3 py-1.5 text-[11px] font-extrabold text-[#536d32]">{members.length}{directoryQuery.hasNextPage ? '+' : ''} shown</span></div>
+          <label className="mt-4 block max-w-sm"><span className="sr-only">Search builders</span><input type="search" value={search} onChange={(event) => setSearch(event.target.value)} placeholder="Search builders" className="w-full rounded-[14px] border-2 border-[#171717] bg-white px-4 py-2.5 text-sm outline-none focus-visible:ring-2 focus-visible:ring-[#0b6a6d]" /></label>
           <div role="tablist" aria-label="Assembly view" className="mt-5 grid grid-cols-2 rounded-xl bg-[#e9ede6] p-1 md:hidden"><button type="button" role="tab" aria-selected={mobileView === 'people'} onClick={() => setMobileView('people')} className={`rounded-lg py-2.5 text-xs font-bold ${mobileView === 'people' ? 'bg-white shadow-sm' : 'text-[#6c7971]'}`}>People</button><button type="button" role="tab" aria-selected={mobileView === 'chat'} onClick={() => setMobileView('chat')} className={`rounded-lg py-2.5 text-xs font-bold ${mobileView === 'chat' ? 'bg-white shadow-sm' : 'text-[#6c7971]'}`}>Chat</button></div>
           <div className="mt-5 grid items-start gap-5 lg:grid-cols-[minmax(0,1fr)_minmax(320px,360px)] xl:grid-cols-[minmax(0,1fr)_minmax(340px,390px)]">
             <section aria-label="Registered members" className={`${mobileView === 'chat' ? 'hidden lg:block' : ''}`}>
-              {loading ? <div className="rounded-[1.5rem] bg-white p-8 text-sm text-[#68766e]">Loading members…</div> : error ? <div role="alert" className="rounded-[1.5rem] bg-white p-8 text-sm text-[#a33e3e]">{error}</div> : members.length ? <div className="grid gap-6">{members.map((member) => { const expanded = profileTarget?.id === member.id; return <div key={member.id} className="min-w-0"><MemberCard member={member} currentUserId={user.id} onTeamUp={setTeamTarget} onView={() => setProfileTarget((current) => current?.id === member.id ? null : member)} expanded={expanded} pendingRequest={hasPendingRequest(member.id)} teamName={teamDirectory[member.id]} canTeamUp={(profile.is_admin || ['paid', 'comped', 'exempt'].includes(payment?.status)) && member.registration_status !== 'pending'} /><div className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${expanded ? 'mt-5 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0'}`} aria-hidden={!expanded} inert={!expanded ? '' : undefined}><div className="min-h-0 overflow-hidden"><MemberProfilePanel member={member} currentUserId={user.id} pendingRequest={hasPendingRequest(member.id)} onClose={() => setProfileTarget(null)} onTeamUp={setTeamTarget} canTeamUp={(profile.is_admin || ['paid', 'comped', 'exempt'].includes(payment?.status)) && member.registration_status !== 'pending'} /></div></div></div>; })}</div> : <div className="rounded-[1.5rem] border border-dashed border-[#cadbd2] bg-white p-9 text-center text-sm text-[#68766e]">No builders yet.</div>}
+              {loading ? <div className="rounded-[1.5rem] bg-white p-8 text-sm text-[#68766e]">Loading members…</div> : directoryError && !members.length ? <div role="alert" className="rounded-[1.5rem] bg-white p-8 text-sm text-[#a33e3e]">{directoryError} <button type="button" onClick={() => directoryQuery.refetch()} className="underline">Retry</button></div> : members.length ? <div className="grid gap-6">{members.map((member) => { const expanded = profileTarget?.id === member.id; return <div key={member.id} className="min-w-0"><MemberCard member={member} currentUserId={user.id} onTeamUp={setTeamTarget} onView={() => setProfileTarget((current) => current?.id === member.id ? null : member)} expanded={expanded} pendingRequest={hasPendingRequest(member.id)} teamName={member.team_name} canTeamUp={(profile.is_admin || ['paid', 'comped', 'exempt'].includes(payment?.status)) && member.registration_status !== 'pending'} /><div className={`grid transition-[grid-template-rows,opacity,margin] duration-300 ease-out motion-reduce:transition-none ${expanded ? 'mt-5 grid-rows-[1fr] opacity-100' : 'mt-0 grid-rows-[0fr] opacity-0'}`} aria-hidden={!expanded} inert={!expanded ? '' : undefined}><div className="min-h-0 overflow-hidden"><MemberProfilePanel member={member} currentUserId={user.id} pendingRequest={hasPendingRequest(member.id)} onClose={() => setProfileTarget(null)} onTeamUp={setTeamTarget} canTeamUp={(profile.is_admin || ['paid', 'comped', 'exempt'].includes(payment?.status)) && member.registration_status !== 'pending'} /></div></div></div>; })}{directoryQuery.hasNextPage && <button type="button" disabled={directoryQuery.isFetchingNextPage} onClick={() => directoryQuery.fetchNextPage()} className="mx-auto rounded-full border-2 border-[#171717] bg-white px-6 py-2.5 text-sm font-bold disabled:opacity-50">{directoryQuery.isFetchingNextPage ? 'Loading…' : 'Show more builders'}</button>}</div> : <div className="rounded-[1.5rem] border border-dashed border-[#cadbd2] bg-white p-9 text-center text-sm text-[#68766e]">{search ? 'No builders found.' : 'No builders yet.'}</div>}
             </section>
             {(wideScreen || mobileView === 'chat') && <div className="lg:sticky lg:top-6"><AssemblyChat user={user} members={members} activeBuilders={activeBuilders} /></div>}
           </div>
@@ -269,7 +263,7 @@ export default function DashboardPage({ user, profile, payment, onPaymentConfirm
             </section>
           </div>
           <TeamRequestsPanel user={user} requests={teamData.requests} people={teamData.people} loading={teamLoading} error={teamError} onRespond={respondRequest} busyId={teamBusyId} canTeamUp={profile.is_admin || ['paid', 'comped', 'exempt'].includes(payment?.status)} />
-        </div>}
+        </div>}</Suspense>
         {error && !assembly && <p role="alert" className="mt-5 text-sm text-[#a33e3e]">{error}</p>}
       </div>
     </div>

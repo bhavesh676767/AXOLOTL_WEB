@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { createPortal } from 'react-dom';
 import { Maximize2, Minimize2, Send, UsersRound } from 'lucide-react';
 import { supabase } from '../lib/supabase';
@@ -19,10 +20,13 @@ function mergeMessages(current, incoming) {
 }
 
 export default function AssemblyChat({ user, members, activeBuilders = 1 }) {
-  const [messages, setMessages] = useState([]);
+  const queryClient = useQueryClient();
+  const chatKey = ['assemblyChat', user.id];
+  const chatQuery = useQuery({ queryKey: chatKey, queryFn: loadRecentMessages, staleTime: 15_000 });
+  const messages = chatQuery.data || [];
   const [draft, setDraft] = useState('');
   const [error, setError] = useState('');
-  const [loading, setLoading] = useState(true);
+  const loading = chatQuery.isPending;
   const [sending, setSending] = useState(false);
   const [now, setNow] = useState(Date.now());
   const [expanded, setExpanded] = useState(false);
@@ -73,18 +77,12 @@ export default function AssemblyChat({ user, members, activeBuilders = 1 }) {
   }, [expanded]);
 
   useEffect(() => {
-    let active = true;
-    const refresh = () => loadRecentMessages().then((data) => {
-      if (active) { setMessages((current) => mergeMessages(current, data)); setError(''); }
-    }).catch((failure) => { if (active) setError(failure.message); }).finally(() => { if (active) setLoading(false); });
-    refresh();
-    const polling = window.setInterval(refresh, 60_000);
     const channel = supabase.channel('assembly-chat')
       .on('postgres_changes', { event: 'INSERT', schema: 'public', table: 'assembly_messages' }, (payload) => {
-        if (active && payload.new?.id) setMessages((current) => mergeMessages(current, [payload.new]));
+        if (payload.new?.id) queryClient.setQueryData(chatKey, (current) => mergeMessages(current || [], [payload.new]));
       }).subscribe();
-    return () => { active = false; window.clearInterval(polling); supabase.removeChannel(channel); };
-  }, []);
+    return () => { supabase.removeChannel(channel); };
+  }, [queryClient, user.id]);
 
   useEffect(() => {
     if (!lastOwnMessage) return undefined;
@@ -110,10 +108,10 @@ export default function AssemblyChat({ user, members, activeBuilders = 1 }) {
     setSending(false);
     if (sendError) {
       setError(sendError.message?.includes('Wait 4 seconds') ? 'Give it 4 seconds between messages.' : 'Message could not be sent. Please try again.');
-      loadRecentMessages().then((data) => setMessages((current) => mergeMessages(current, data))).catch(() => {});
+      queryClient.invalidateQueries({ queryKey: chatKey });
       return;
     }
-    setMessages((current) => mergeMessages(current, [data]));
+    queryClient.setQueryData(chatKey, (current) => mergeMessages(current || [], [data]));
     setDraft('');
     setNow(Date.now());
     keepBottomRef.current = true;
@@ -130,7 +128,7 @@ export default function AssemblyChat({ user, members, activeBuilders = 1 }) {
         return <div key={message.id} className={`flex ${own ? 'justify-end' : 'justify-start'}`}><div className={`max-w-[88%] rounded-[16px] border border-[#171717] px-3.5 py-2.5 ${own ? 'rounded-br-[4px] bg-[#d8f0e1]' : 'rounded-bl-[4px] bg-white'}`}><div className="mb-1 flex items-baseline gap-2"><span className="max-w-40 truncate text-[11px] font-extrabold text-[#171717]">{own ? 'You' : name}</span><time className="text-[10px] text-[#65716a]" dateTime={message.created_at}>{new Date(message.created_at).toLocaleTimeString([], { hour: 'numeric', minute: '2-digit' })}</time></div><p className="whitespace-pre-wrap break-words text-sm leading-5 text-[#171717]">{message.body}</p></div></div>;
       })}
     </div>
-    <form onSubmit={send} className="shrink-0 border-t-[2px] border-[#171717] p-3 sm:p-4"><div className="flex items-end gap-2"><textarea rows="1" maxLength="500" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Message the Assembly…" aria-label="Message the Assembly" className="max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-[#171717] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#0b807b]" /><button type="submit" disabled={!draft.trim() || sending || remaining > 0} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#171717] bg-[#0c6c68] text-white transition hover:bg-[#095450] disabled:cursor-not-allowed disabled:opacity-45"><Send className="h-4 w-4" /></button></div>{remaining > 0 && <div className="mt-1.5 text-right text-[10px] text-[#6b756e]">Next message in {(remaining / 1000).toFixed(1)}s</div>}{error && <p role="alert" className="mt-2 text-xs font-semibold text-[#a33e3e]">{error}</p>}</form>
+    <form onSubmit={send} className="shrink-0 border-t-[2px] border-[#171717] p-3 sm:p-4"><div className="flex items-end gap-2"><textarea rows="1" maxLength="500" value={draft} onChange={(event) => setDraft(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); event.currentTarget.form?.requestSubmit(); } }} placeholder="Message the Assembly…" aria-label="Message the Assembly" className="max-h-28 min-h-11 min-w-0 flex-1 resize-none rounded-xl border border-[#171717] bg-white px-3.5 py-3 text-sm outline-none focus:border-[#0b807b]" /><button type="submit" disabled={!draft.trim() || sending || remaining > 0} aria-label="Send message" className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl border border-[#171717] bg-[#0c6c68] text-white transition hover:bg-[#095450] disabled:cursor-not-allowed disabled:opacity-45"><Send className="h-4 w-4" /></button></div>{remaining > 0 && <div className="mt-1.5 text-right text-[10px] text-[#6b756e]">Next message in {(remaining / 1000).toFixed(1)}s</div>}{(error || chatQuery.error) && <p role="alert" className="mt-2 text-xs font-semibold text-[#a33e3e]">{error || chatQuery.error?.message} {chatQuery.error && <button type="button" onClick={() => chatQuery.refetch()} className="underline">Retry</button>}</p>}</form>
   </section>;
 
   return expanded ? createPortal(<>

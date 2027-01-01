@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { ArrowRight, Check, Clock3, ExternalLink, ImagePlus, Pencil, UsersRound, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 
@@ -33,11 +34,11 @@ const friendly = (error) => {
   return 'Something went wrong. Please retry.';
 };
 
-async function snapshot(page, filters) {
+async function snapshot(page, filters, signal) {
   const { data, error } = await supabase.rpc('showdown_snapshot', {
     p_offset: page * 24, p_page_size: 24, p_search: filters.search.trim(),
     p_category: filters.category, p_platform: filters.platform,
-  });
+  }).abortSignal(signal);
   if (error) throw error;
   return data;
 }
@@ -258,8 +259,7 @@ function GameCard({ game, phase, mine, voted, eligible, resultsPublished, onVote
 }
 
 export default function ShowdownPage({ user, profile }) {
-  const [data, setData] = useState(null);
-  const [error, setError] = useState('');
+  const queryClient = useQueryClient();
   const [now, setNow] = useState(Date.now());
   const [page, setPage] = useState(0);
   const [filters, setFilters] = useState({ search: '', category: '', platform: '' });
@@ -273,22 +273,23 @@ export default function ShowdownPage({ user, profile }) {
   const [reportReason, setReportReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
+  const lastTeamRefresh = useRef(0);
+  const snapshotKey = ['showdown', user.id, page, filters.search, filters.category, filters.platform];
+  const snapshotQuery = useQuery({ queryKey: snapshotKey, queryFn: ({ signal }) => snapshot(page, filters, signal), staleTime: 2 * 60_000,
+    refetchInterval: () => 110_000 + Math.random() * 20_000 });
+  const data = snapshotQuery.data;
+  const error = snapshotQuery.error ? friendly(snapshotQuery.error) : '';
   useEffect(() => {
     if (!voteTarget && !reportTarget) return undefined;
     const close = (event) => { if (event.key === 'Escape') { setVoteTarget(null); setReportTarget(null); } };
     document.addEventListener('keydown', close);
     return () => document.removeEventListener('keydown', close);
   }, [voteTarget, reportTarget]);
-  const refresh = useCallback(async () => {
-    try { setData(await snapshot(page, filters)); setError(''); }
-    catch (failure) { setError(friendly(failure)); }
-  }, [page, filters]);
-  useEffect(() => { refresh(); }, [refresh]);
+  const refresh = useCallback(async () => { await queryClient.invalidateQueries({ queryKey: ['showdown', user.id] }); }, [queryClient, user.id]);
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 1000);
-    const poll = setInterval(refresh, 30_000);
-    return () => { clearInterval(timer); clearInterval(poll); };
-  }, [refresh]);
+    return () => clearInterval(timer);
+  }, []);
   useEffect(() => { setTeamName(data?.my_team?.name || ''); }, [data?.my_team?.name]);
   useEffect(() => {
     if (!data?.my_team?.id) return undefined;
@@ -297,7 +298,10 @@ export default function ShowdownPage({ user, profile }) {
       setEditors(Object.entries(channel.presenceState())
         .filter(([id, states]) => id !== user.id && states.some((state) => state.editing))
         .map(([, states]) => states[0]?.name || 'A teammate'));
-      refresh();
+      // Teammates' editor state changes after a draft or submission. Throttle
+      // refreshes so presence churn does not multiply snapshot reads.
+      if (lastTeamRefresh.current && Date.now() - lastTeamRefresh.current > 15_000) refresh();
+      lastTeamRefresh.current = Date.now();
     }).subscribe((state) => {
       if (state === 'SUBSCRIBED') channel.track({ editing, name: profile.full_name });
     });

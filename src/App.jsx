@@ -1,4 +1,4 @@
-import React, { useCallback, useState, useEffect } from 'react';
+import React, { Suspense, useCallback, useState, useEffect } from 'react';
 import SitePreloader from './components/SitePreloader';
 import HeroSection from './components/HeroSection';
 import SecondSection from './components/SecondSection';
@@ -7,17 +7,19 @@ import HowToWinSection from './components/HowToWinSection';
 import LootSection from './components/LootSection';
 import SponsorsSection from './components/SponsorsSection';
 import Footer from './components/Footer';
-import RegisterPage from './components/RegisterPage';
-import AccountPage from './components/AccountPage';
-import DashboardPage from './components/DashboardPage';
-import ProfileSetupPage from './components/ProfileSetupPage';
-import RegistrationPayment from './components/RegistrationPayment';
 import FaqSection from './components/FaqSection';
 import { isSupabaseConfigured, supabase } from './lib/supabase';
 import { signOut } from './lib/auth';
 import { loadMyProfile } from './lib/profile';
 import { navigateTo } from './utils/navigation';
 import { captureReferralLink } from './lib/referrals';
+import { queryClient } from './lib/queryClient';
+
+const RegisterPage = React.lazy(() => import('./components/RegisterPage'));
+const AccountPage = React.lazy(() => import('./components/AccountPage'));
+const DashboardPage = React.lazy(() => import('./components/DashboardPage'));
+const ProfileSetupPage = React.lazy(() => import('./components/ProfileSetupPage'));
+const RegistrationPayment = React.lazy(() => import('./components/RegistrationPayment'));
 
 function App() {
   useEffect(() => { captureReferralLink(); }, []);
@@ -30,6 +32,7 @@ function App() {
   const [profileReady, setProfileReady] = useState(false);
   const [profileError, setProfileError] = useState('');
   const [profileAttempt, setProfileAttempt] = useState(0);
+  const cachedUserId = React.useRef(null);
   const completeLoading = useCallback(() => setIsLoading(false), []);
 
   useEffect(() => {
@@ -84,12 +87,16 @@ function App() {
           return;
         }
       }
+      cachedUserId.current = data.session?.user?.id ?? null;
       setUser(data.session?.user ?? null);
       setAuthReady(true);
     });
 
     const { data: { subscription } } = supabase.auth.onAuthStateChange((event, nextSession) => {
       if (event === 'INITIAL_SESSION') return;
+      const nextId = nextSession?.user?.id ?? null;
+      if (cachedUserId.current && cachedUserId.current !== nextId) queryClient.clear();
+      cachedUserId.current = nextId;
       setUser(nextSession?.user ?? null);
       setAuthReady(true);
     });
@@ -109,6 +116,7 @@ function App() {
   const handleSignOut = async () => {
     const result = await signOut();
     if (!result.error) {
+      queryClient.clear();
       setUser(null);
       setMember(null);
       window.location.hash = '';
@@ -125,9 +133,9 @@ function App() {
   }, [profileReady, route, member?.profile?.is_admin]);
   const accountPage = !profileReady ? <main className="min-h-screen bg-[#f9f7eb]" />
     : profileError ? <main className="grid min-h-screen place-items-center bg-[#f9f7eb] p-6 text-[#07090e]"><div className="rounded-2xl bg-white p-8 text-center"><p className="font-semibold">{profileError}</p><button type="button" onClick={() => setProfileAttempt((value) => value + 1)} className="mt-4 rounded-xl bg-[#0b6a6d] px-5 py-3 font-bold text-white">Retry</button></div></main>
-    : !completedProfile || route === '#setup' ? <ProfileSetupPage key={user?.id + (route === '#setup' ? '-edit' : '-new')} user={user} profile={member?.profile} privateDetails={member?.privateDetails} onSaved={setMember} />
-    : route === '#payment' ? <main className="flex min-h-screen flex-col items-center justify-center bg-[#f8f4eb] px-4 py-10"><RegistrationPayment user={user} onPaid={() => { setProfileAttempt((value) => value + 1); navigateTo('#projects'); }} /></main>
-    : <DashboardPage user={user} profile={member.profile} payment={member.payment} onPaymentConfirmed={() => setProfileAttempt((value) => value + 1)} route={route} onSignOut={handleSignOut}
+    : !completedProfile || route === '#setup' ? <ProfileSetupPage key={user?.id + (route === '#setup' ? '-edit' : '-new')} user={user} profile={member?.profile} privateDetails={member?.privateDetails} onSaved={(details) => { setMember(details); queryClient.invalidateQueries({ queryKey: ['assembly', user.id] }); queryClient.invalidateQueries({ queryKey: ['showdown', user.id] }); }} />
+    : route === '#payment' ? <main className="flex min-h-screen flex-col items-center justify-center bg-[#f8f4eb] px-4 py-10"><RegistrationPayment user={user} onPaid={() => { queryClient.invalidateQueries({ queryKey: ['assembly', user.id] }); queryClient.invalidateQueries({ queryKey: ['showdown', user.id] }); setProfileAttempt((value) => value + 1); navigateTo('#projects'); }} /></main>
+    : <DashboardPage user={user} profile={member.profile} payment={member.payment} onPaymentConfirmed={() => { queryClient.invalidateQueries({ queryKey: ['assembly', user.id] }); queryClient.invalidateQueries({ queryKey: ['showdown', user.id] }); setProfileAttempt((value) => value + 1); }} route={route} onSignOut={handleSignOut}
       introSeen={member.privateDetails.dashboard_intro_seen}
       onIntroSeen={() => setMember((current) => ({ ...current, privateDetails: { ...current.privateDetails, dashboard_intro_seen: true } }))} />;
   const page = user && accountRoute ? accountPage
@@ -137,7 +145,7 @@ function App() {
     : route === '#reset-password' ? <AccountPage mode="reset" onBack={backHome} onAuthenticated={openProjects} user={user} />
     : <main className="w-full min-h-screen bg-black"><HeroSection user={user} onSignOut={handleSignOut} /><SecondSection /><VenueSection /><HowToWinSection /><LootSection /><SponsorsSection /><FaqSection /><Footer /></main>;
 
-  return <>{page}<div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-[100] bg-[#07090e] transition-all duration-300 ${transitioning ? 'scale-100 opacity-80' : 'scale-110 opacity-0'}`} />{isLoading && <SitePreloader onComplete={completeLoading} minimumDuration={route === '' ? 1050 : 700} />}</>;
+  return <><Suspense fallback={<main className="min-h-screen bg-[#f8f4eb]" />}>{page}</Suspense><div aria-hidden="true" className={`pointer-events-none fixed inset-0 z-[100] bg-[#07090e] transition-all duration-300 ${transitioning ? 'scale-100 opacity-80' : 'scale-110 opacity-0'}`} />{isLoading && <SitePreloader onComplete={completeLoading} minimumDuration={route === '' ? 1050 : 700} />}</>;
 }
 
 export default App;

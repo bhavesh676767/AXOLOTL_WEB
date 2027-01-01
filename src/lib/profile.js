@@ -36,36 +36,6 @@ export async function markDashboardIntroSeen(userId) {
   if (error) throw new Error('Could not save dashboard tips.');
 }
 
-export async function loadAssembly() {
-  const members = [];
-  const pageSize = 200;
-  for (let offset = 0; ; offset += pageSize) {
-    const { data, error } = await supabase.rpc('assembly_directory', { page_offset: offset, page_size: pageSize });
-    if (error) throw new Error('Could not load the Assembly. Please retry.');
-    members.push(...data);
-    if (data.length < pageSize) {
-      const { data: states, error: statesError } = await supabase.rpc('member_payment_states');
-      if (statesError) throw new Error('Could not load registration status. Please retry.');
-      const byId = new Map((states || []).map((row) => [row.user_id, row.status]));
-      return members.map((member) => ({ ...member, registration_status: byId.get(member.id) || 'pending' }));
-    }
-  }
-}
-
-let assemblyCache = null;
-let assemblyFetchedAt = 0;
-let assemblyRequest = null;
-
-export function loadAssemblyCached() {
-  if (assemblyCache && Date.now() - assemblyFetchedAt < 60_000) return Promise.resolve(assemblyCache);
-  if (assemblyRequest) return assemblyRequest;
-  assemblyRequest = loadAssembly().then((members) => {
-    assemblyCache = members;
-    assemblyFetchedAt = Date.now();
-    return members;
-  }).finally(() => { assemblyRequest = null; });
-  return assemblyRequest;
-}
 
 export async function saveMemberProfile(userId, values, previousAvatarPath) {
   const fullName = values.fullName.trim();

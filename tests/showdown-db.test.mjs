@@ -92,6 +92,8 @@ test('Showdown migration applies to isolated Postgres', async () => {
   await db.exec(migration);
   const renameFix = await readFile(new URL('../supabase/migrations/20270101042600_showdown_pending_team_rename.sql', import.meta.url), 'utf8');
   await db.exec(renameFix);
+  const rosterFix = await readFile(new URL('../supabase/migrations/20270101043000_showdown_roster_serialization.sql', import.meta.url), 'utf8');
+  await db.exec(rosterFix);
   const { rows } = await db.query("select count(*)::int as total from information_schema.tables where table_schema='public' and table_name like 'showdown_%'");
   assert.ok(rows[0].total >= 5);
 });

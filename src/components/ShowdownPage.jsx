@@ -263,6 +263,8 @@ export default function ShowdownPage({ user, profile }) {
   const [editing, setEditing] = useState(false);
   const [editors, setEditors] = useState([]);
   const [voteTarget, setVoteTarget] = useState(null);
+  const [reportTarget, setReportTarget] = useState(null);
+  const [reportReason, setReportReason] = useState('');
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState('');
   const refresh = useCallback(async () => {
@@ -297,11 +299,13 @@ export default function ShowdownPage({ user, profile }) {
     setMessage(failure ? friendly(failure) : 'Your vote was recorded. It cannot be changed.');
     setVoteTarget(null); setBusy(false); if (!failure) refresh();
   };
-  const report = async (gameId) => {
-    const reason = window.prompt('Why should this entry be reviewed? (10–500 characters)');
-    if (!reason) return;
-    const { error: failure } = await supabase.rpc('report_showdown_game', { p_game_id: gameId, p_reason: reason.trim() });
+  const report = async (event) => {
+    event.preventDefault();
+    if (!reportTarget) return;
+    setBusy(true);
+    const { error: failure } = await supabase.rpc('report_showdown_game', { p_game_id: reportTarget, p_reason: reportReason.trim() });
     setMessage(failure ? friendly(failure) : 'Report sent to the Showdown admins.');
+    setBusy(false); setReportTarget(null); setReportReason('');
   };
   const rename = async (event) => {
     event.preventDefault();
@@ -322,10 +326,11 @@ export default function ShowdownPage({ user, profile }) {
     {phase === 'between' && <p className={`${box} text-sm`}>Submissions are closed. Voting opens soon.</p>}
     <section><div className="mb-4 flex flex-wrap items-center justify-between gap-3"><h2 className="font-malevice text-2xl font-black">Games</h2><span className="text-sm font-semibold">{data.total || 0} entries · earliest first</span></div>
       <form onSubmit={(e) => { e.preventDefault(); setPage(0); setFilters((old) => ({ ...old, search })); }} className="mb-4 flex flex-wrap gap-2"><input aria-label="Search games" placeholder="Search games" value={search} onChange={(e) => setSearch(e.target.value)} className={`${input} mt-0 min-w-0 flex-1`} /><button className={`${button} bg-white`}>Search</button><select aria-label="Category" value={filters.category} onChange={(e) => { setPage(0); setFilters((old) => ({ ...old, category: e.target.value })); }} className={`${button} bg-white`}><option value="">All categories</option>{categories.map((item) => <option key={item}>{item}</option>)}</select><select aria-label="Platform" value={filters.platform} onChange={(e) => { setPage(0); setFilters((old) => ({ ...old, platform: e.target.value })); }} className={`${button} bg-white`}><option value="">All platforms</option>{platforms.map((item) => <option key={item}>{item}</option>)}</select></form>
-      {!data.games?.length ? <p className={`${box} text-sm`}>No games submitted yet.</p> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.games.map((game) => <GameCard key={game.id} game={game} phase={phase} mine={game.submitter_id === user.id || Boolean(game.team_id && game.team_id === data.my_team?.id)} voted={data.my_vote === game.id} eligible={data.eligible} resultsPublished={data.results_published} onVote={setVoteTarget} onReport={report} busy={busy} />)}</div>}
+      {!data.games?.length ? <p className={`${box} text-sm`}>No games submitted yet.</p> : <div className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{data.games.map((game) => <GameCard key={game.id} game={game} phase={phase} mine={game.submitter_id === user.id || Boolean(game.team_id && game.team_id === data.my_team?.id)} voted={data.my_vote === game.id} eligible={data.eligible} resultsPublished={data.results_published} onVote={setVoteTarget} onReport={setReportTarget} busy={busy} />)}</div>}
       {Number(data.total) > 24 && <div className="mt-4 flex items-center justify-center gap-3"><button disabled={page === 0} onClick={() => setPage(page - 1)} className={`${button} bg-white`}>Previous</button><span className="text-sm">Page {page + 1}</span><button disabled={(page + 1) * 24 >= Number(data.total)} onClick={() => setPage(page + 1)} className={`${button} bg-white`}>Next</button></div>}
     </section>
     {phase === 'voting' && !data.eligible && <p className="text-sm">Confirm your registration to vote.</p>}
     {voteTarget && <div role="dialog" aria-modal="true" aria-labelledby="vote-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4"><div className={`${box} w-full max-w-md`}><h3 id="vote-title" className="font-malevice text-2xl font-black">Vote for {voteTarget.title}?</h3><p className="mt-2 text-sm">You have one vote total. Once submitted, it cannot be changed.</p><div className="mt-5 flex gap-2"><button onClick={() => setVoteTarget(null)} className={`${button} flex-1 bg-white`}>Cancel</button><button disabled={busy} onClick={vote} className={`${button} flex-1 bg-[#111317] text-white hover:bg-[#303438]`}>Confirm vote</button></div></div></div>}
+    {reportTarget && <div role="dialog" aria-modal="true" aria-labelledby="report-title" className="fixed inset-0 z-[100] flex items-center justify-center bg-black/65 p-4"><form onSubmit={report} className={`${box} w-full max-w-md`}><h3 id="report-title" className="font-malevice text-2xl font-black">Report this game</h3><label className="mt-3 block text-sm font-bold">Reason<textarea required minLength={10} maxLength={500} rows={4} value={reportReason} onChange={(e) => setReportReason(e.target.value)} className={input} /></label><div className="mt-5 flex gap-2"><button type="button" onClick={() => setReportTarget(null)} className={`${button} flex-1 bg-white`}>Cancel</button><button disabled={busy} className={`${button} flex-1 bg-[#111317] text-white hover:bg-[#303438]`}>Send report</button></div></form></div>}
   </div>;
 }

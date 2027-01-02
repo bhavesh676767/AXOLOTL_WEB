@@ -28,14 +28,19 @@ test('prompt drafts stay private, schedules reveal on server time, announcements
     `);
     await db.exec(await readFile(new URL('../supabase/migrations/20270102005000_event_content.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20270102011000_prompt_structured_scoring.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20270103005000_prompt_schedule_preview_confirmation.sql', import.meta.url), 'utf8'));
     await db.exec(`set request.jwt.claim.sub='${admin}'; set role authenticated;`);
     const document = { title: 'The secret theme', subtitle: 'Build a playful world', blocks: [{ type: 'heading', text: 'The secret theme' }, { type: 'paragraph', text: 'Make something wild.' }] };
     await assert.rejects(db.query('select public.save_event_prompt_draft($1,$2,$3,$4)',
       [JSON.stringify(document), JSON.stringify({ text_color: '#ffffff', gradient_start: '#ffe585' }), 'Reveal soon', 0]), /low-contrast/);
     const saved = await db.query('select public.save_event_prompt_draft($1,$2,$3,$4) as revision', [JSON.stringify(document), '{}', 'Reveal soon', 0]);
     assert.equal(saved.rows[0].revision, 1);
-    await db.query('select public.manage_event_prompt($1,$2)', ['schedule', new Date(Date.now() + 60_000).toISOString()]);
+    const revealAt = new Date(Date.now() + 60_000).toISOString();
+    await assert.rejects(db.query('select public.schedule_event_prompt_preview($1,$2)', [revealAt, 0]), /changed since preview/);
+    const scheduled = await db.query('select public.schedule_event_prompt_preview($1,$2) as version', [revealAt, 1]);
+    assert.equal(scheduled.rows[0].version, 1);
     await db.exec(`reset role; set request.jwt.claim.sub='${member}'; set role authenticated;`);
+    await assert.rejects(db.query('select public.schedule_event_prompt_preview($1,$2)', [revealAt, 2]), /Admin access required/);
     const locked = await db.query('select public.event_public_snapshot() as value');
     assert.equal(locked.rows[0].value.prompt, null);
     const hiddenDocument = await db.query('select public.event_prompt_document() as value');

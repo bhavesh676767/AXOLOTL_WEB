@@ -10,6 +10,16 @@ const safeColor = (value, fallback) => /^#[0-9a-f]{6}$/i.test(value || '') ? val
 const directions = { right: 'to right', left: 'to left', down: 'to bottom', up: 'to top', diagonal: '135deg' };
 const when = (value) => value ? new Date(value).toLocaleString(undefined, { timeZone: 'Asia/Kolkata', dateStyle: 'medium', timeStyle: 'short' }) + ' IST' : '';
 
+export function PromptCardVisual({ document, appearance = {}, onOpen }) {
+  const background = `linear-gradient(${directions[appearance.direction] || directions.diagonal},${safeColor(appearance.gradient_start, '#ffdf70')},${safeColor(appearance.gradient_end, '#f5bcd8')})`;
+  const content = <><span className="text-xs font-black uppercase tracking-normal">Official game jam prompt</span><h2 className="mt-3 font-malevice text-3xl font-black sm:text-4xl">{appearance.heading || document.title}</h2>{document.subtitle && <p className="mt-2 text-sm font-semibold sm:text-base">{document.subtitle}</p>}<span className="mt-5 inline-flex items-center gap-2 font-bold">Read the prompt <ArrowRight className="h-5 w-5" /></span></>;
+  return <section className={`${box} relative overflow-hidden p-6 sm:p-8 ${onOpen ? 'transition-transform duration-500 hover:-translate-y-0.5 motion-reduce:transition-none' : ''}`} style={{ background, color: safeColor(appearance.text_color, '#111317') }}>
+    {appearance.background_path && <EventImage path={appearance.background_path} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25" />}
+    {appearance.cover_path && <EventImage path={appearance.cover_path} alt="" className="pointer-events-none absolute bottom-0 right-0 hidden h-full w-1/3 object-cover opacity-40 sm:block" />}
+    {onOpen ? <button type="button" onClick={onOpen} className="relative z-10 block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4">{content}</button> : <div className="relative z-10">{content}</div>}
+  </section>;
+}
+
 function useImage(path) {
   return useQuery({ queryKey: ['eventImage', path], queryFn: () => eventImageUrl(path), enabled: Boolean(path), staleTime: 45 * 60_000 });
 }
@@ -61,8 +71,6 @@ export function DashboardPromptCard({ snapshot, refresh }) {
     const timer = window.setTimeout(refresh, delay);
     return () => window.clearTimeout(timer);
   }, [Boolean(prompt), revealAt, snapshot?.server_now, refresh]);
-  const appearance = prompt?.appearance || {};
-  const background = `linear-gradient(${directions[appearance.direction] || directions.diagonal},${safeColor(appearance.gradient_start, '#ffdf70')},${safeColor(appearance.gradient_end, '#f5bcd8')})`;
   if (!prompt) return <section className="relative grid overflow-hidden rounded-[30px] border-[3px] border-[#171717] bg-[#fff8e9] text-[#111317] md:grid-cols-[minmax(0,1.7fr)_minmax(240px,.9fr)]">
     <div className="flex min-w-0 items-center gap-5 px-5 py-6 sm:gap-7 sm:px-7 md:min-h-[190px] lg:gap-9 lg:px-9 xl:min-h-[220px] xl:gap-10 xl:px-12">
       <span className="grid h-[72px] w-[72px] shrink-0 place-items-center rounded-[22px] border-[3px] border-[#111317] bg-[#cceafb] shadow-[6px_7px_0_#111317] sm:h-24 sm:w-24 sm:rounded-[27px] lg:h-28 lg:w-28 xl:h-32 xl:w-32"><LockKeyhole className="h-9 w-9 stroke-[2.2] sm:h-12 sm:w-12 lg:h-14 lg:w-14" aria-hidden="true" /></span>
@@ -73,11 +81,7 @@ export function DashboardPromptCard({ snapshot, refresh }) {
       <span className="relative ml-auto inline-flex min-h-14 items-center gap-2 rounded-full border-[3px] border-[#111317] bg-[#cceafb] px-6 font-malevice text-xl font-black tracking-normal sm:text-2xl xl:min-h-[86px] xl:gap-3 xl:px-10 xl:text-[2.3rem]"><LockKeyhole className="h-6 w-6 stroke-[2.2] xl:h-9 xl:w-9" aria-hidden="true" />Locked</span>
     </div>
   </section>;
-  return <section className={`${box} relative overflow-hidden p-6 transition-[background-color,transform] duration-500 motion-reduce:transition-none hover:-translate-y-0.5 sm:p-8`} style={{ background, color: safeColor(appearance.text_color, '#111317') }}>
-    {appearance.background_path && <EventImage path={appearance.background_path} alt="" className="pointer-events-none absolute inset-0 h-full w-full object-cover opacity-25" />}
-    {appearance.cover_path && <EventImage path={appearance.cover_path} alt="" className="pointer-events-none absolute bottom-0 right-0 hidden h-full w-1/3 object-cover opacity-40 sm:block" />}
-    <button type="button" onClick={() => navigateTo('#prompt')} className="relative z-10 block w-full text-left focus-visible:outline-2 focus-visible:outline-offset-4"><span className="text-xs font-black uppercase tracking-normal">Official game jam prompt</span><h2 className="mt-3 font-malevice text-3xl font-black sm:text-4xl">{appearance.heading || prompt.title}</h2>{prompt.subtitle && <p className="mt-2 text-sm font-semibold sm:text-base">{prompt.subtitle}</p>}<span className="mt-5 inline-flex items-center gap-2 font-bold">Read the prompt <ArrowRight className="h-5 w-5" /></span></button>
-  </section>;
+  return <PromptCardVisual document={{ title: prompt.title, subtitle: prompt.subtitle }} appearance={prompt.appearance} onOpen={() => navigateTo('#prompt')} />;
 }
 export function DashboardAnnouncements({ announcements = [], onMark }) {
   const visible = announcements.filter((item) => !item.dismissed_at).slice(0, 3);

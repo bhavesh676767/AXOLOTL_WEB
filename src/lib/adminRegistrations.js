@@ -2,7 +2,7 @@ import { supabase } from './supabase.js';
 
 export const registrationFields = [
   ['registered_at', 'Registered'], ['full_name', 'Name'], ['email', 'Email'],
-  ['phone', 'Phone'], ['age', 'Age'], ['skill_level', 'Skill level'],
+  ['phone', 'Phone'], ['age', 'Age'], ['skills', 'Skills'],
   ['bio', 'Bio'], ['social_links', 'Social links'], ['avatar_path', 'Profile photo'],
   ['profile_color', 'Profile color'], ['email_confirmed_at', 'Email confirmed'],
   ['last_sign_in_at', 'Last sign-in'], ['profile_updated_at', 'Profile updated'],
@@ -16,7 +16,11 @@ export async function loadAdminRegistrations() {
   for (;;) {
     const { data, error } = await supabase.rpc('admin_registrations', { page_offset: all.length, page_size: 200 });
     if (error) throw new Error(error.code === '42501' ? 'Admin access required.' : 'Registrations could not load. Please retry.');
-    all.push(...data);
+    if (!data.length) return all;
+    const { data: profiles, error: skillsError } = await supabase.from('member_profiles').select('id,skills').in('id', data.map((row) => row.id));
+    if (skillsError) throw new Error('Registration skills could not load. Please retry.');
+    const byId = new Map((profiles || []).map((item) => [item.id, item.skills || []]));
+    all.push(...data.map((row) => ({ ...row, skills: byId.get(row.id) || [] })));
     if (data.length < 200) return all;
   }
 }

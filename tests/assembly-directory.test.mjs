@@ -23,6 +23,7 @@ test('directory pages, masking, search and registration states work in isolated 
       create function app_private.member_allowed(p_id uuid) returns boolean language sql stable as $$select exists(select 1 from public.member_profiles where id=p_id)$$;
       grant usage on schema public to authenticated;
       grant usage on schema auth to authenticated;
+      grant select, insert, update on public.member_profiles to authenticated;
       grant execute on function auth.uid() to authenticated;
       insert into auth.users select ('00000000-0000-4000-8000-' || lpad(n::text,12,'0'))::uuid,'person'||n||'@example.test' from generate_series(1,500) n;
       insert into public.member_profiles select id,case when right(id::text,12)='000000000001' then 'Alice Builder' else 'Builder '||right(id::text,12) end,'bio','himothy',null,array[]::text[],'#cccccc',now()-(right(id::text,12)::int * interval '1 minute') from auth.users;
@@ -36,9 +37,16 @@ test('directory pages, masking, search and registration states work in isolated 
     await db.exec(await readFile(new URL('../supabase/migrations/20270102001000_assembly_directory_team_join.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20270102002000_assembly_directory_literal_search.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20270102003000_member_activity.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20270103007000_member_skill_tags.sql', import.meta.url), 'utf8'));
     await db.exec("insert into public.member_activity(user_id,last_active_at) values ('00000000-0000-4000-8000-000000000002',now()),('00000000-0000-4000-8000-000000000004',now()-interval '1 hour');");
     await db.exec("set request.jwt.claim.sub='00000000-0000-4000-8000-000000000001'; set role authenticated;");
     await db.query('select public.touch_my_activity()');
+    await assert.rejects(db.query("insert into public.member_profiles(id,full_name) values('00000000-0000-4000-8000-000000000999','New Builder')"), /between 5 and 12/);
+    await assert.rejects(db.query("update public.member_profiles set skills=array['React','Unity'] where full_name='Alice Builder'"), /between 5 and 12/);
+    await assert.rejects(db.query("update public.member_profiles set skills=array['React','react','Unity','Art','Music'] where full_name='Alice Builder'"), /unique/);
+    await db.query("update public.member_profiles set skills=array['React','Unity','Pixel Art','Music','Writing'] where full_name='Alice Builder'");
+    const tagged = await db.query('select skills from public.assembly_directory_activity_v2(0,24,$1,$2) where full_name=$3', ['', 'active', 'Alice Builder']);
+    assert.deepEqual(tagged.rows[0].skills, ['React','Unity','Pixel Art','Music','Writing']);
     const first = await db.query('select * from public.assembly_directory_activity(0,24,$1,$2)', ['', 'active']);
     assert.equal(first.rows.length, 24);
     assert.ok(first.rows[0].last_active_at);

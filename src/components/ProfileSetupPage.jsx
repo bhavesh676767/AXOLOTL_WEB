@@ -1,22 +1,16 @@
-import { useEffect, useRef, useState } from 'react';
-import { ArrowRight, Check, ChevronDown, Plus, X } from 'lucide-react';
+import { useEffect, useState } from 'react';
+import { ArrowRight, ChevronDown, Plus, X } from 'lucide-react';
 import AuthLayout from './AuthLayout';
 import AvatarEditor from './AvatarEditor';
 import DefaultAvatar from './DefaultAvatar';
-import { avatarUrl, loadMyProfile, saveMemberProfile, skillLevels } from '../lib/profile';
+import { avatarUrl, loadMyProfile, saveMemberProfile } from '../lib/profile';
+import SkillTagEditor from './SkillTagEditor';
 import { claimPendingInvite } from '../lib/referrals';
 import { defaultProfileColor, profileTint, suggestedProfileColors } from '../lib/profileColor';
 import { normalizeSocialUrl, socialLinkInfo } from '../lib/socialLinks';
 import { supabase } from '../lib/supabase';
 import { navigateTo } from '../utils/navigation';
 
-const colors = {
-  slate: 'text-[#526477] bg-[#eef1f5] border-[#c9d3dd]',
-  blue: 'text-[#315bc3] bg-[#edf2ff] border-[#c6d4fa]',
-  teal: 'text-[#087a70] bg-[#e7f7f2] border-[#a9ddd1]',
-  orange: 'text-[#b45418] bg-[#fff1e5] border-[#f2c79e]',
-  purple: 'text-[#733dab] bg-[#f4ebff] border-[#d9bbee]',
-};
 const fieldClass = 'profile-edit-field mt-2 w-full rounded-xl border border-[#dce1df] bg-[#f7f8f6] px-4 py-3.5 text-sm font-semibold text-[#171a1d] outline-none transition placeholder:font-medium placeholder:text-[#818b89] focus:border-[#0b807b] focus:bg-white focus:ring-4 focus:ring-[#0b807b]/10';
 const presets = Array.from({ length: 14 }, (_, index) => `preset:${String(index + 1).padStart(2, '0')}`);
 
@@ -26,18 +20,16 @@ export default function ProfileSetupPage({ user, profile, privateDetails, onSave
   const [error, setError] = useState('');
   const [notice, setNotice] = useState('');
   const [linkInput, setLinkInput] = useState('');
-  const [skillOpen, setSkillOpen] = useState(false);
   const [presetPreview, setPresetPreview] = useState(null);
   const [presetZoom, setPresetZoom] = useState(1);
   const [showPresets, setShowPresets] = useState(false);
-  const skillRef = useRef(null);
   const [form, setForm] = useState({
     fullName: profile?.full_name || user.user_metadata?.full_name || user.user_metadata?.name || '',
     email: user.email || '',
     age: privateDetails?.age?.toString() || '',
     phone: privateDetails?.phone || '',
     bio: profile?.bio || '',
-    skillLevel: profile?.skill_level || '',
+    skills: profile?.skills || [],
     socialLinks: profile?.social_links || [],
     profileColor: profile?.profile_color || defaultProfileColor(user.id),
     dashboardIntroSeen: privateDetails?.dashboard_intro_seen || false,
@@ -49,11 +41,6 @@ export default function ProfileSetupPage({ user, profile, privateDetails, onSave
   });
   const update = (key, value) => setForm((current) => ({ ...current, [key]: value }));
   const photoPreview = form.avatarRemove ? '' : form.preview || avatarUrl(form.avatarPreset || profile?.avatar_path);
-  useEffect(() => {
-    const close = (event) => { if (!skillRef.current?.contains(event.target)) setSkillOpen(false); };
-    document.addEventListener('pointerdown', close);
-    return () => document.removeEventListener('pointerdown', close);
-  }, []);
   useEffect(() => {
     if (!presetPreview) return undefined;
     const close = (event) => { if (event.key === 'Escape') setPresetPreview(null); };
@@ -118,13 +105,12 @@ export default function ProfileSetupPage({ user, profile, privateDetails, onSave
           <span className="min-w-0 flex-1"><span className="block truncate text-sm font-extrabold">{form.fullName || 'Your profile'}</span><span className="block text-xs text-[#77847e]">Profile preview</span></span>
           <button type="button" onClick={() => setStep(0)} className="profile-change-photo shrink-0 rounded-full border border-[#cbd7d1] px-3 py-2 text-xs font-bold transition hover:bg-white">Change photo</button>
         </div>
-        <p className="text-sm font-bold">Pick your skill level</p>
-        <div ref={skillRef} className="profile-skill relative mt-3"><button type="button" aria-haspopup="listbox" aria-expanded={skillOpen} aria-label="Skill level" onClick={() => setSkillOpen((open) => !open)} onKeyDown={(event) => { if (event.key === 'Escape') setSkillOpen(false); if (event.key === 'ArrowDown') { event.preventDefault(); setSkillOpen(true); } }} className="flex min-h-[3.25rem] w-full items-center gap-3 rounded-xl border border-[#dce1df] bg-[#f7f8f6] px-4 py-3 text-left text-sm font-bold text-[#171a1d] focus:border-[#0b807b] focus:outline-none focus:ring-4 focus:ring-[#0b807b]/10">{(() => { const selected = skillLevels.find((option) => option.value === form.skillLevel); if (!selected) return <span className="flex-1 text-[#7b8781]">Choose your level</span>; return <span className="flex-1">{selected.label}</span>; })()}<ChevronDown className={`h-4 w-4 shrink-0 text-[#66746d] transition ${skillOpen ? 'rotate-180' : ''}`} /></button>{skillOpen && <div role="listbox" aria-label="Skill levels" className="absolute inset-x-0 top-full z-30 mt-2 max-h-72 overflow-y-auto rounded-xl border border-[#dce1df] bg-white p-1.5 shadow-[0_16px_35px_rgba(18,42,34,.16)]">{skillLevels.map((option) => { return <button key={option.value} type="button" role="option" aria-selected={form.skillLevel === option.value} onClick={() => { update('skillLevel', option.value); setSkillOpen(false); }} className={`mb-1 flex w-full items-center gap-3 rounded-lg border px-3 py-2.5 text-left text-xs font-bold last:mb-0 ${colors[option.tone]}`}><span className="flex-1">{option.label}</span>{form.skillLevel === option.value && <Check className="h-4 w-4" />}</button>; })}</div>}</div>
+        <SkillTagEditor skills={form.skills} onChange={(skills) => update('skills', skills)} color={form.profileColor} />
         <div className="mt-5"><p className="text-xs font-bold">Profile color</p><div className="mt-2 flex flex-wrap items-center gap-2" role="group" aria-label="Suggested profile colors">{suggestedProfileColors.map((color) => <button key={color} type="button" onClick={() => update('profileColor', color)} aria-label={`Choose profile color ${color}`} aria-pressed={form.profileColor === color} className={`h-8 w-8 rounded-full border-2 border-white shadow-sm transition hover:scale-110 ${form.profileColor === color ? 'ring-2 ring-[#101519] ring-offset-1' : ''}`} style={{ backgroundColor: color }} />)}<label className="relative flex h-8 w-8 cursor-pointer items-center justify-center overflow-hidden rounded-full border-2 border-white bg-gradient-to-br from-pink-300 via-yellow-200 to-cyan-300 shadow-sm" title="Custom color"><span className="sr-only">Custom profile color</span><input type="color" value={form.profileColor} onChange={(event) => update('profileColor', event.target.value)} aria-label="Custom profile color" className="absolute inset-0 h-full w-full cursor-pointer opacity-0" /></label></div><div className="mt-3 flex items-center gap-3 rounded-full px-3 py-2 text-xs font-bold" style={{ backgroundColor: profileTint(form.profileColor) }}><span className="h-5 w-5 rounded-full" style={{ backgroundColor: form.profileColor }} /> This is your profile color</div></div>
         <label className="mt-5 block text-xs font-bold">A little about you <span className="font-medium text-[#87918d]">optional</span><textarea value={form.bio} onChange={(event) => update('bio', event.target.value)} maxLength="240" rows="2" className={`${fieldClass} resize-none`} placeholder="What do you love to make?" /></label>
         <div className="mt-5"><label htmlFor="social-link" className="text-xs font-bold">Your links <span className="font-medium text-[#87918d]">optional</span></label><div className="mt-2 flex gap-2"><input id="social-link" type="text" inputMode="url" value={linkInput} onChange={(event) => setLinkInput(event.target.value)} onKeyDown={(event) => { if (event.key === 'Enter') { event.preventDefault(); addLink(); } }} className={`${fieldClass} mt-0 min-w-0 flex-1`} placeholder="instagram.com/you or any website" /><button type="button" onClick={addLink} aria-label="Add link" className="flex w-12 shrink-0 items-center justify-center rounded-xl border border-[#c6d6d0] text-[#0b6a6d] hover:bg-[#eef7f2]"><Plus className="h-5 w-5" /></button></div><div className="mt-2 flex flex-wrap gap-2">{form.socialLinks.map((url) => { const info = socialLinkInfo(url); const Icon = info.icon; return <span key={url} className="inline-flex max-w-full items-center gap-2 rounded-full bg-[#f0f5f2] py-1.5 pl-3 pr-1.5 text-xs font-bold text-[#34423d]"><Icon className="h-4 w-4 shrink-0" style={{ color: info.color }} /><span className="max-w-28 truncate">{info.label}</span><button type="button" onClick={() => update('socialLinks', form.socialLinks.filter((item) => item !== url))} aria-label={`Remove ${info.label} link`} className="rounded-full p-1 hover:bg-[#dce9e2]"><X className="h-3.5 w-3.5" /></button></span>; })}</div></div>
         <button type="button" role="switch" aria-checked={form.showContactPreview} onClick={() => update('showContactPreview', !form.showContactPreview)} className="mt-5 flex w-full items-center gap-3 text-left text-xs text-[#52605c]"><span aria-hidden="true" className={`relative h-5 w-9 shrink-0 rounded-full transition-colors ${form.showContactPreview ? 'bg-[#0b807b]' : 'bg-[#b6c2bd]'}`}><span className={`absolute top-0.5 h-4 w-4 rounded-full bg-white transition-transform ${form.showContactPreview ? 'translate-x-[18px]' : 'translate-x-0.5'}`} /></span><span>Show members a masked preview of my email and phone</span></button>
-        <div className="mt-5 flex gap-2"><button type="button" onClick={() => setStep(0)} className="rounded-xl border border-[#ccd6d2] px-5 py-3.5 text-sm font-bold hover:bg-[#f2f6f4]">Back</button><button type="submit" disabled={busy || !form.skillLevel} className={`register-pill-glare flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0b6a6d] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#08575a] disabled:cursor-not-allowed disabled:opacity-45`}>{busy ? 'Saving…' : profile ? 'CONFIRM EDIT' : 'Join the Assembly'} <ArrowRight className="h-4 w-4" /></button></div>
+        <div className="mt-5 flex gap-2"><button type="button" onClick={() => setStep(0)} className="rounded-xl border border-[#ccd6d2] px-5 py-3.5 text-sm font-bold hover:bg-[#f2f6f4]">Back</button><button type="submit" disabled={busy || form.skills.length < 5} className={`register-pill-glare flex flex-1 items-center justify-center gap-2 rounded-xl bg-[#0b6a6d] px-5 py-3.5 text-sm font-bold text-white transition hover:bg-[#08575a] disabled:cursor-not-allowed disabled:opacity-45`}>{busy ? 'Saving…' : profile ? 'CONFIRM EDIT' : 'Join the Assembly'} <ArrowRight className="h-4 w-4" /></button></div>
       </form>}
       {error && <p role="alert" className="mt-4 rounded-xl bg-[#fff0ef] px-4 py-3 text-xs font-semibold text-[#9c3131]">{error}</p>}
       {notice && <div role="status" className="mt-4 rounded-xl bg-[#e6f5ed] px-4 py-3 text-xs font-semibold text-[#0b6a6d]">{notice}<button type="button" onClick={() => navigateTo('#projects')} className="ml-2 underline">Go to dashboard</button></div>}

@@ -1,14 +1,7 @@
 import { supabase } from './supabase';
 import { normalizeSocialUrl } from './socialLinks';
 import { defaultProfileColor } from './profileColor';
-
-export const skillLevels = [
-  { value: 'not_him', label: 'Bro Is NOT Him', tone: 'slate', icon: 'circle' },
-  { value: 'might_be_him', label: 'Bro Might Be Him', tone: 'blue', icon: 'sparkles' },
-  { value: 'knows_ball', label: 'Bro Knows Ball', tone: 'teal', icon: 'target' },
-  { value: 'is_him', label: 'Bro Is Him', tone: 'orange', icon: 'flame' },
-  { value: 'himothy', label: 'HIMothy', tone: 'purple', icon: 'crown' },
-];
+import { validateSkills } from './skills';
 
 export function avatarUrl(path) {
   if (/^preset:(0[1-9]|1[0-4])$/.test(path || '')) return `/assets/pfp-presets/preset-${path.slice(-2)}.png`;
@@ -18,7 +11,7 @@ export function avatarUrl(path) {
 
 export async function loadMyProfile(userId) {
   const [publicResult, privateResult, adminResult, accessResult, paymentResult] = await Promise.all([
-    supabase.from('member_profiles').select('id,full_name,bio,skill_level,avatar_path,social_links,profile_color,referral_code,created_at').eq('id', userId).maybeSingle(),
+    supabase.from('member_profiles').select('id,full_name,bio,skills,avatar_path,social_links,profile_color,referral_code,created_at').eq('id', userId).maybeSingle(),
     supabase.from('member_private').select('age,phone,dashboard_intro_seen,show_contact_preview').eq('user_id', userId).maybeSingle(),
     supabase.from('member_admins').select('user_id').eq('user_id', userId).maybeSingle(),
     supabase.rpc('my_access_status'),
@@ -46,7 +39,7 @@ export async function saveMemberProfile(userId, values, previousAvatarPath) {
   if (!Number.isInteger(age) || age < 1 || age > 120) throw new Error('Enter a valid age.');
   if (!/^\+?[0-9]{7,15}$/.test(phone)) throw new Error('Enter a valid phone number with country code.');
   if (bio.length > 240) throw new Error('Keep your bio under 240 characters.');
-  if (!skillLevels.some((option) => option.value === values.skillLevel)) throw new Error('Choose a skill level.');
+  const skills = validateSkills(values.skills);
   const socialLinks = (values.socialLinks || []).map(normalizeSocialUrl);
   if (socialLinks.length > 12 || new Set(socialLinks).size !== socialLinks.length) throw new Error('Add up to 12 different links.');
   const profileColor = values.profileColor || defaultProfileColor(userId);
@@ -65,7 +58,7 @@ export async function saveMemberProfile(userId, values, previousAvatarPath) {
 
   const { error: privateError } = await supabase.from('member_private').upsert({ user_id: userId, age, phone, dashboard_intro_seen: Boolean(values.dashboardIntroSeen), show_contact_preview: Boolean(values.showContactPreview), updated_at: new Date().toISOString() });
   const { error: profileError } = privateError ? { error: privateError } : await supabase.from('member_profiles').upsert({
-    id: userId, full_name: fullName, bio, skill_level: values.skillLevel,
+    id: userId, full_name: fullName, bio, skills,
     avatar_path: avatarPath, social_links: socialLinks, profile_color: profileColor.toLowerCase(), updated_at: new Date().toISOString(),
   });
   if (profileError) {

@@ -1,4 +1,5 @@
 import { supabase } from './supabase';
+import { teamActionError } from './teams';
 
 export async function loadTeamRequests(userId) {
   const { data, error } = await supabase.from('team_requests')
@@ -21,7 +22,7 @@ export async function sendTeamRequest(senderId, recipientId, note) {
   const { data, error } = await supabase.from('team_requests')
     .insert({ sender_id: senderId, recipient_id: recipientId, note: cleanNote })
     .select('id,sender_id,recipient_id,note,status,created_at,responded_at').single();
-  if (error) throw new Error(error.code === '23505' ? 'A team request is already pending between you.' : 'Could not send your request. Please try again.');
+  if (error) throw new Error(error.code === '23505' ? 'A team request is already pending between you.' : teamActionError(error));
   return data;
 }
 
@@ -30,6 +31,6 @@ export async function respondToTeamRequest(id, status) {
   const { data, error } = await supabase.from('team_requests')
     .update({ status }).eq('id', id)
     .select('id,sender_id,recipient_id,note,status,created_at,responded_at').single();
-  if (error) throw new Error('Could not update the request. Please refresh and try again.');
+  if (error) throw new Error(teamActionError(error));
   return data;
 }

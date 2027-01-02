@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { ArrowRight, Check, Clock3, ExternalLink, ImagePlus, Pencil, UsersRound, X } from 'lucide-react';
+import { ArrowRight, Check, Clock3, ExternalLink, ImagePlus, X } from 'lucide-react';
 import { supabase } from '../lib/supabase';
 import { gameKeywords, normalizeKeyword, suggestKeywords } from '../lib/gameKeywords';
+import TeamRoster from './TeamRoster';
 
 const empty = { title: '', short_description: '', description: '', instructions: '', itch_url: '', github_url: '', banner_path: '', screenshots: [], keywords: [] };
 const box = 'rounded-[22px] border-2 border-[#171717] bg-[#fffaf2] p-5 sm:p-7';
@@ -266,8 +267,6 @@ export default function ShowdownPage({ user, profile }) {
   const [filters, setFilters] = useState({ search: '', keywords: [], sort: 'earliest' });
   const [search, setSearch] = useState('');
   const [keywordSearch, setKeywordSearch] = useState('');
-  const [teamName, setTeamName] = useState('');
-  const [renaming, setRenaming] = useState(false);
   const [editing, setEditing] = useState(false);
   const [editors, setEditors] = useState([]);
   const [voteTarget, setVoteTarget] = useState(null);
@@ -292,7 +291,6 @@ export default function ShowdownPage({ user, profile }) {
     const timer = setInterval(() => setNow(Date.now()), 1000);
     return () => clearInterval(timer);
   }, []);
-  useEffect(() => { setTeamName(data?.my_team?.name || ''); }, [data?.my_team?.name]);
   useEffect(() => {
     if (!data?.my_team?.id) return undefined;
     const channel = supabase.channel(`showdown-team-${data.my_team.id}`, { config: { presence: { key: user.id } } });
@@ -335,12 +333,6 @@ export default function ShowdownPage({ user, profile }) {
     setMessage(failure ? friendly(failure) : 'Report sent to the Showdown admins.');
     setBusy(false); setReportTarget(null); setReportReason('');
   };
-  const rename = async (event) => {
-    event.preventDefault();
-    const { error: failure } = await supabase.rpc('rename_jam_team', { p_team_id: data.my_team.id, p_name: teamName.trim() });
-    setMessage(failure ? friendly(failure) : 'Team name updated.');
-    if (!failure) { setRenaming(false); refresh(); }
-  };
   if (!data) return <div className={`${box} mt-7 text-sm`}>{error ? <><p role="alert">{error}</p><button onClick={refresh} className="mt-3 font-bold underline">Retry</button></> : 'Loading Showdown…'}</div>;
   const myEntry = data.my_game || data.my_draft;
   return <div className="mt-7 grid min-w-0 gap-5">
@@ -348,7 +340,7 @@ export default function ShowdownPage({ user, profile }) {
     <header className="flex flex-wrap items-center justify-between gap-3"><h2 className="font-malevice text-3xl font-black">THE SHOWDOWN.</h2><span className="rounded-full border-2 border-[#171717] bg-white px-4 py-2 text-xs font-bold">{{ waiting: 'Coming soon', submissions: 'Submissions open', between: 'Voting coming soon', voting: 'Voting open', finished: data.results_published ? 'Results published' : 'Voting closed' }[phase]}</span></header>
     {deadline && <p className="inline-flex flex-wrap items-center gap-2 text-sm font-semibold"><Clock3 className="h-4 w-4" /> {phase === 'submissions' ? 'Submissions close' : phase === 'between' ? 'Voting starts' : 'Voting closes'} {when(deadline)} · {countdown}</p>}
     {error && <p role="alert" className="rounded-xl border-2 border-red-600 bg-red-50 p-3 text-sm">{error}</p>}{message && <p role="status" className="rounded-xl border border-[#171717] bg-white p-3 text-sm">{message}</p>}
-    {data.my_team && <section className={`${box} bg-[#d6e8c4]`}><div className="flex flex-wrap items-center justify-between gap-3"><div><p className="flex items-center gap-2 text-sm font-semibold"><UsersRound className="h-4 w-4" /> Your team</p>{renaming ? <form onSubmit={rename} className="mt-2 flex gap-2"><input required minLength={2} maxLength={60} value={teamName} onChange={(e) => setTeamName(e.target.value)} className="min-w-0 rounded-lg border-2 border-[#171717] bg-white px-3 py-2 text-sm" /><button className={`${button} bg-white`}>Save</button></form> : <h3 className="mt-1 font-malevice text-2xl font-black">{data.my_team.name}</h3>}</div>{data.eligible && <button onClick={() => setRenaming(!renaming)} className={`${button} bg-white`}><Pencil className="h-4 w-4" /> {renaming ? 'Cancel' : 'Edit name'}</button>}</div><p className="mt-2 text-sm">{data.my_team.members.map((member) => member.name).join(' · ')}</p>{editors.length > 0 && <p className="mt-2 text-xs font-bold text-[#116d55]">{editors.join(', ')} {editors.length === 1 ? 'is' : 'are'} preparing the entry</p>}</section>}
+    {data.my_team && <TeamRoster userId={user.id} editors={editors} />}
     {phase === 'submissions' && (data.eligible ? <GameEditor key={data.my_team?.id || user.id} initial={myEntry} team={data.my_team} userName={profile.full_name} onSaved={refresh} onEditing={setEditing} /> : <p className={`${box} bg-[#e6e6e6] text-sm`}>Confirm your registration to submit. You can still explore games below.</p>)}
     {phase === 'waiting' && <p className={`${box} text-sm`}>Submissions have not started yet.</p>}
     {phase === 'between' && <p className={`${box} text-sm`}>Submissions are closed. Voting opens soon.</p>}

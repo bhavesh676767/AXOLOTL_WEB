@@ -861,19 +861,22 @@ button, a, input, textarea, select {
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  overflow: hidden;
   background: #fbfaf5;
   color: #07101d;
-  border-radius: 0 0 0 0;
-  transition: transform .72s cubic-bezier(.76,0,.21,1), border-radius .72s cubic-bezier(.76,0,.21,1), visibility .72s step-end;
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  transition: transform .6s cubic-bezier(.76,0,.21,1);
 }
 
-.site-preloader--leaving { transform: translateY(-110%); border-radius: 0 0 50% 50%; visibility: hidden; pointer-events: none; }
+.site-preloader--leaving { transform: translate3d(0, -101%, 0); pointer-events: none; }
 
 .site-preloader__content {
   width: min(76vw, 360px);
   text-align: center;
+  opacity: 0;
+  transition: opacity .18s ease-out;
 }
+.site-preloader__content--ready { opacity: 1; }
 
 .site-preloader__wordmark {
   display: block;
@@ -937,7 +940,8 @@ button, a, input, textarea, select {
   .register-pill-glare::after {
     animation: none !important;
   }
-  .site-preloader { transition-duration: .15s; }
+  .site-preloader { transition-duration: .01s; }
+  .site-preloader__content { transition-duration: .01s; }
   .site-preloader__fill { animation-duration: .15s; }
   .chat-panel-in, .chat-panel-out, .chat-backdrop-in, .chat-backdrop-out { animation-duration: .01s; }
 }

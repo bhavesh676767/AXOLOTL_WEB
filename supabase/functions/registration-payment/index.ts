@@ -1,4 +1,5 @@
 import { createClient } from 'jsr:@supabase/supabase-js@2';
+import { isUnattemptedOrder, paymentPriority } from './reconcile.js';
 
 const origins = new Set(['https://www.axolotl.co.in', 'https://axolotl.co.in', 'http://localhost:5173']);
 const amount = 79900;
@@ -72,10 +73,19 @@ async function recordPayment(orderId: string, paymentId: string, event?: { id: s
 }
 async function reconcileOrder(order: { order_id: string; check_attempts?: number }) {
   const response = await razorpay(`orders/${encodeURIComponent(order.order_id)}/payments`);
-  const items: GatewayPayment[] = Array.isArray(response.items) ? response.items : [];
+  if (!Array.isArray(response.items)) throw new Error('Invalid gateway payments response');
+  const items: GatewayPayment[] = response.items;
   if (items.length > 20) throw new Error('Order has too many payment attempts; manual review required');
   let result = 'initiated';
-  for (const item of items.sort((a, b) => Number(b.status === 'captured') - Number(a.status === 'captured'))) {
+  if (items.length === 0) {
+    const gatewayOrder = await razorpay(`orders/${encodeURIComponent(order.order_id)}`);
+    if (isUnattemptedOrder(gatewayOrder, order.order_id, amount)) {
+      const { data, error } = await admin.rpc('confirm_unattempted_payment_order', { p_order_id: order.order_id });
+      if (error) throw error;
+      result = data === 'cancelled' ? 'cancelled' : data === 'complete' ? 'paid' : 'unknown';
+    } else result = 'unknown';
+  }
+  for (const item of [...items].sort((a, b) => paymentPriority(a.status) - paymentPriority(b.status))) {
     if (typeof item.id !== 'string') continue;
     const observed = await recordPayment(order.order_id, item.id);
     if (observed === 'paid' || observed === 'duplicate') result = observed;
@@ -87,7 +97,8 @@ async function reconcileOrder(order: { order_id: string; check_attempts?: number
     last_checked_at: new Date().toISOString(), check_attempts: attempts,
     next_check_at: new Date(Date.now() + nextMinutes * 60_000).toISOString(),
     updated_at: new Date().toISOString(),
-  }).eq('order_id', order.order_id);
+    ...(result === 'unknown' ? { gateway_status: 'unknown' } : {}),
+  }).eq('order_id', order.order_id).is('paid_at', null);
   if (error) throw error;
   if (attempts >= 8 && ['processing', 'verification_pending', 'unknown'].includes(result)) {
     const { error: reviewError } = await admin.rpc('flag_payment_reconcile_exhausted', { p_order_id: order.order_id });

@@ -30,6 +30,7 @@ export default function RegistrationPayment({ user, onPaid, compact = false }) {
   const [paymentState, setPaymentState] = useState(null);
   const onPaidRef = useRef(onPaid);
   const completedCheckout = useRef(false);
+  const verifyingCheckout = useRef(false);
   onPaidRef.current = onPaid;
   useEffect(() => {
     let active = true;
@@ -48,6 +49,7 @@ export default function RegistrationPayment({ user, onPaid, compact = false }) {
   }, [paymentState?.state, paymentState?.canPay, paymentState?.status]);
   const pay = async () => {
     completedCheckout.current = false;
+    verifyingCheckout.current = false;
     setBusy(true); setMessage('');
     try {
       const [order] = await Promise.all([callPayment('create'), loadCheckout()]);
@@ -57,15 +59,16 @@ export default function RegistrationPayment({ user, onPaid, compact = false }) {
         name: 'AXOLOTL', description: 'Game Jam registration', order_id: order.orderId,
         prefill: { email: user.email || '' }, theme: { color: '#111317' },
         handler: async (result) => {
+          verifyingCheckout.current = true;
           try {
             const verified = await callPayment('verify', { orderId: result.razorpay_order_id, paymentId: result.razorpay_payment_id, signature: result.razorpay_signature });
             setPaymentState(verified);
             if (registrationComplete(verified.status)) { completedCheckout.current = true; onPaid(); }
             else setMessage('We are confirming your transaction. You do not need to pay again.');
           } catch { setPaymentState({ state: 'verification_pending', canPay: false, orderId: order.orderId }); setMessage('Payment may have succeeded. Please check status before trying again.'); }
-          finally { setBusy(false); }
+          finally { verifyingCheckout.current = false; setBusy(false); }
         },
-        modal: { ondismiss: () => { if (completedCheckout.current) return; setBusy(false); setPaymentState({ state: 'verification_pending', canPay: false, orderId: order.orderId }); setMessage('Checkout closed. We will check this transaction before you pay again.'); callPayment('refresh').then((data) => { setPaymentState(data); if (registrationComplete(data.status)) onPaidRef.current(); }).catch(() => setMessage('Verification is delayed. If money was deducted, please do not pay again.')); } },
+        modal: { ondismiss: () => { if (completedCheckout.current || verifyingCheckout.current) return; setBusy(false); setPaymentState({ state: 'verification_pending', canPay: false, orderId: order.orderId }); setMessage('Checkout closed. Checking whether a payment started…'); callPayment('refresh').then((data) => { setPaymentState(data); if (registrationComplete(data.status)) onPaidRef.current(); else setMessage(data.canPay ? 'No payment started. You can try again safely.' : 'This payment may still be processing. Check its status before trying again.'); }).catch(() => setMessage('Verification is delayed. If money was deducted, please do not pay again.')); } },
       });
       checkout.on('payment.failed', () => { setMessage('The transaction did not complete. Check its status before retrying.'); setPaymentState({ state: 'verification_pending', canPay: false, orderId: order.orderId }); setBusy(false); });
       checkout.open();
@@ -98,7 +101,7 @@ export default function RegistrationPayment({ user, onPaid, compact = false }) {
     <span className="inline-flex h-12 w-12 items-center justify-center rounded-2xl border-2 border-[#171717] bg-[#ffe585]"><CreditCard className="h-6 w-6" aria-hidden="true" /></span>
     <h2 className="mt-5 font-malevice text-[clamp(2rem,5vw,2.8rem)] font-black leading-tight">Confirm your place.</h2>
     <p className="mt-3 max-w-[46ch] text-sm leading-6 text-[#4d5552]">{checkoutEnabled ? 'Your profile is saved. Pay ₹799 to confirm your spot in the jam, or pay later from your dashboard.' : 'Your profile is saved. You can enter the dashboard and complete payment when checkout is available.'}</p>
-    {paymentState?.state && paymentState.state !== 'not_initiated' && <p role="status" className="mt-4 rounded-xl border border-[#adb6ac] bg-white/70 px-4 py-3 text-sm font-semibold">{paymentState.canPay ? 'Ready for checkout' : paymentState.state === 'successful' ? 'Payment confirmed' : paymentState.state === 'processing' ? 'Payment processing' : 'Checking payment status'}{paymentState.orderId && <span className="mt-1 block break-all text-xs font-normal text-[#59645e]">Reference: {paymentState.orderId}</span>}</p>}
+    {paymentState?.state && paymentState.state !== 'not_initiated' && <p role="status" className="mt-4 rounded-xl border border-[#adb6ac] bg-white/70 px-4 py-3 text-sm font-semibold">{paymentState.canPay ? 'Ready for checkout' : paymentState.state === 'successful' ? 'Payment confirmed' : ['processing', 'pending'].includes(paymentState.state) ? 'Payment processing' : ['verification_pending', 'unknown'].includes(paymentState.state) ? 'Verification delayed — check status or contact support' : 'Checking payment status'}{paymentState.orderId && <span className="mt-1 block break-all text-xs font-normal text-[#59645e]">Reference: {paymentState.orderId}</span>}</p>}
     <div className="mt-6 flex flex-col gap-3 sm:flex-row">{checkoutEnabled && <button type="button" onClick={pay} disabled={busy || paymentState?.canPay === false} className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border-2 border-[#111317] bg-[#111317] px-6 text-sm font-bold text-white transition hover:bg-[#303334] disabled:opacity-50">{busy ? 'Please wait…' : 'Pay ₹799'} <ArrowRight className="h-4 w-4" /></button>}{!compact && <button type="button" onClick={() => navigateTo('#projects')} className="inline-flex min-h-12 items-center justify-center rounded-xl border-2 border-[#171717] bg-transparent px-6 text-sm font-bold text-[#111317] transition hover:bg-[#f2f0e8]">Pay later</button>}</div>
     {checkoutEnabled && <form onSubmit={redeem} className="mt-7 border-t border-[#d7d4c9] pt-6"><label htmlFor={compact ? 'coupon-compact' : 'coupon-full'} className="block text-xs font-bold">Have a coupon?</label><div className="mt-2 flex flex-col gap-2 sm:flex-row"><input id={compact ? 'coupon-compact' : 'coupon-full'} type="text" value={couponCode} onChange={(event) => setCouponCode(event.target.value)} maxLength={80} autoComplete="off" placeholder="Enter code" className="min-h-12 min-w-0 flex-1 rounded-xl border-2 border-[#171717] bg-white px-4 text-sm text-[#111317] outline-none placeholder:text-[#7a837f] focus-visible:ring-2 focus-visible:ring-[#0b807b]" /><button type="submit" disabled={busy || !couponCode.trim()} className="min-h-12 rounded-xl border-2 border-[#171717] bg-white px-5 text-sm font-bold text-[#111317] transition hover:bg-[#f2f0e8] disabled:opacity-50">Apply code</button></div></form>}
     <button type="button" onClick={check} disabled={busy} className="mt-5 text-xs font-bold text-[#386c69] underline underline-offset-4 disabled:opacity-50">Already paid? Check status</button>

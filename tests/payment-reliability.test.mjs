@@ -2,6 +2,18 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import { PGlite } from '@electric-sql/pglite';
+import { isUnattemptedOrder, paymentPriority } from '../supabase/functions/registration-payment/reconcile.js';
+
+test('only a matching, never-attempted gateway order can be released', () => {
+  const order = { id: 'order_abc', amount: 79900, currency: 'INR', status: 'created', attempts: 0 };
+  assert.equal(isUnattemptedOrder(order, 'order_abc', 79900), true);
+  assert.equal(isUnattemptedOrder({ ...order, status: 'attempted', attempts: 1 }, 'order_abc', 79900), false);
+  assert.equal(isUnattemptedOrder({ ...order, status: 'paid' }, 'order_abc', 79900), false);
+  assert.equal(isUnattemptedOrder({ ...order, amount: 100 }, 'order_abc', 79900), false);
+  assert.equal(isUnattemptedOrder({ ...order, id: 'order_other' }, 'order_abc', 79900), false);
+  assert.ok(paymentPriority('authorized') > paymentPriority('failed'));
+  assert.ok(paymentPriority('captured') > paymentPriority('authorized'));
+});
 
 test('captured, replayed, duplicate and refunded payments retain an auditable record', async () => {
   const db = new PGlite();
@@ -34,12 +46,20 @@ test('captured, replayed, duplicate and refunded payments retain an auditable re
       insert into public.member_admins values ('${admin}');
       insert into public.registration_payments(user_id) values ('${user}');
       insert into public.registration_payment_orders(order_id,user_id,amount_paise)
-        values ('order_first','${user}',79900),('order_second','${user}',79900);
+        values ('order_first','${user}',79900),('order_second','${user}',79900),('order_cancelled','${user}',79900);
     `);
     await db.exec(await readFile(new URL('../supabase/migrations/20270102004000_payment_reliability.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20270102008000_payment_creation_claim.sql', import.meta.url), 'utf8'));
     await db.exec(await readFile(new URL('../supabase/migrations/20270102009000_payment_service_role_claim_compat.sql', import.meta.url), 'utf8'));
+    await db.exec(await readFile(new URL('../supabase/migrations/20270103004000_payment_cancel_recovery.sql', import.meta.url), 'utf8'));
     await db.exec('set role service_role;');
+    assert.equal((await db.query("select public.confirm_unattempted_payment_order('order_cancelled') as result")).rows[0].result, 'cancelled');
+    await db.query("select public.record_payment_reconcile_failure('order_cancelled')");
+    await db.exec('reset role;');
+    assert.equal((await db.query("select gateway_status from public.registration_payment_orders where order_id='order_cancelled'")).rows[0].gateway_status, 'cancelled');
+    await db.exec('set role service_role;');
+    await db.query("select public.record_gateway_payment('order_second','pay_second','authorized',79900,'INR',0,null)");
+    assert.equal((await db.query("select public.confirm_unattempted_payment_order('order_second') as result")).rows[0].result, 'has_attempts');
     const tokenA = '00000000-0000-4000-8000-000000000011';
     const tokenB = '00000000-0000-4000-8000-000000000012';
     assert.equal((await db.query('select public.acquire_payment_creation($1,$2) as acquired', [user, tokenA])).rows[0].acquired, true);
@@ -51,6 +71,7 @@ test('captured, replayed, duplicate and refunded payments retain an auditable re
     await db.query('select public.release_payment_creation($1,$2)', [user, tokenB]);
     const capture = await db.query("select public.record_gateway_payment('order_first','pay_first','captured',79900,'INR',0,null) as result");
     assert.equal(capture.rows[0].result, 'paid');
+    assert.equal((await db.query("select public.confirm_unattempted_payment_order('order_first') as result")).rows[0].result, 'complete');
     const replay = await db.query("select public.record_gateway_webhook('event_test_1','payment.captured','order_first','pay_first','captured',79900,'INR',0,null) as result");
     assert.equal(replay.rows[0].result, 'paid');
     const secondReplay = await db.query("select public.record_gateway_webhook('event_test_1','payment.captured','order_first','pay_first','captured',79900,'INR',0,null) as result");
@@ -72,6 +93,7 @@ test('captured, replayed, duplicate and refunded payments retain an auditable re
     await assert.rejects(db.query("select public.record_gateway_payment('order_first','pay_wrong','captured',100,'INR',0,null)"), /amount mismatch/);
     await db.exec("reset role; set request.jwt.claim.role='authenticated'; set role authenticated;");
     await assert.rejects(db.query("select public.record_gateway_payment('order_first','pay_wrong','captured',79900,'INR',0,null)"), /permission denied/);
+    await assert.rejects(db.query("select public.confirm_unattempted_payment_order('order_cancelled')"), /permission denied/);
     await db.exec(`set request.jwt.claim.sub='${admin}';`);
     const overview = await db.query("select public.admin_payment_overview('',60) as result");
     assert.equal(overview.rows[0].result.transactions.length, 2);

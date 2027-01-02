@@ -1185,6 +1185,25 @@ button, a, input, textarea, select {
 .venue-map-link:focus-visible { outline: 2px solid #07090e; outline-offset: 4px; }
 .venue-map-link svg { flex: none; width: 22px; height: 22px; }
 
+.payment-gradient-card {
+  background-color: #f4eee8;
+  background-image:
+    linear-gradient(105deg, rgba(255, 252, 246, .83), rgba(255, 252, 246, .6) 55%, rgba(255, 252, 246, .76)),
+    url('./assets/payment-gradient.webp');
+  background-size: 100% 100%, 125% 135%;
+  background-position: center, 40% 35%;
+  background-repeat: no-repeat;
+  animation: payment-gradient-drift 16s ease-in-out infinite alternate;
+}
+
+@keyframes payment-gradient-drift {
+  to { background-position: center, 65% 70%; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .payment-gradient-card { animation: none; }
+}
+
 @media (max-width: 1100px) {
   .venue-section { min-height: 0; padding: 105px 0; }
   .venue-container { width: min(calc(100% - 64px), 760px); grid-template-columns: 1fr; gap: 42px; }
